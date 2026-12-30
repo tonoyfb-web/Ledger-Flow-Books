@@ -1,0 +1,2794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LedgerFlow Books — Double-Entry Accounting</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- SheetJS (Excel .xlsx, .xls, .csv) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Mammoth.js (Word .docx) -->
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5', 100: '#d1fae5', 200: '#a7f3d0',
+                            500: '#2ca01c', 600: '#2ca01c', 700: '#218015',
+                            800: '#1a6610', 900: '#14530d'
+                        },
+                        qb: {
+                            green: '#2ca01c',
+                            greenHover: '#218015',
+                            dark: '#1e293b',
+                            sidebar: '#2c3e50'
+                        },
+                        emerald: { 50: '#ecfdf5', 600: '#059669', 700: '#047857' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Print styles for Invoices & Reports */
+        @media print {
+            body * { visibility: hidden; }
+            #printArea, #printArea * { visibility: visible; }
+            #printArea {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 20px;
+                background: white !important;
+                box-shadow: none !important;
+            }
+            .no-print { display: none !important; }
+        }
+        .fade-in { animation: fadeIn 0.2s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased overflow-x-hidden">
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Main App Layout -->
+    <div class="flex min-h-screen">
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+        <!-- Sidebar -->
+        <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-[#1e293b] text-slate-300 flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0 shrink-0 no-print">
+            <!-- Brand Header -->
+            <div class="h-16 flex items-center justify-between px-5 border-b border-slate-700/70">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-[#2ca01c] flex items-center justify-center text-white font-bold shadow-lg shadow-emerald-900/30">
+                        <i data-lucide="layers" class="w-5 h-5"></i>
+                    </div>
+                    <div class="leading-tight">
+                        <div class="font-bold text-white text-sm tracking-tight">LedgerFlow Books</div>
+                        <div class="text-[11px] text-emerald-400 font-medium">QuickBooks Edition</div>
+                    </div>
+                </div>
+                <button onclick="toggleSidebar(false)" class="lg:hidden text-slate-400 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- QuickBooks "+ New" Quick Create Button -->
+            <div class="px-3 pt-4 pb-2 relative">
+                <button onclick="toggleNewMenu(event)" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-full bg-white text-slate-900 font-bold text-sm border-2 border-[#2ca01c] hover:bg-emerald-50 shadow-sm transition">
+                    <i data-lucide="plus" class="w-4 h-4 text-[#2ca01c] stroke-[3]"></i> New
+                </button>
+                <!-- Multi-column QuickBooks Action Menu -->
+                <div id="qbNewMenu" class="hidden absolute left-3 top-16 z-50 w-[92vw] max-w-[540px] bg-white text-slate-800 rounded-2xl shadow-2xl border border-slate-200 p-5 grid grid-cols-1 sm:grid-cols-3 gap-5">
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Customers</p>
+                        <button onclick="closeNewMenu(); openModal('invoiceModal')" class="w-full text-left py-1.5 text-sm font-medium hover:text-[#2ca01c] transition flex items-center gap-2"><i data-lucide="file-plus" class="w-4 h-4 text-slate-400"></i> Invoice</button>
+                        <button onclick="closeNewMenu(); switchView('invoices')" class="w-full text-left py-1.5 text-sm font-medium hover:text-[#2ca01c] transition flex items-center gap-2"><i data-lucide="check-circle" class="w-4 h-4 text-slate-400"></i> Receive Payment</button>
+                        <button onclick="closeNewMenu(); openContactModal('customers')" class="w-full text-left py-1.5 text-sm font-medium hover:text-[#2ca01c] transition flex items-center gap-2"><i data-lucide="user-plus" class="w-4 h-4 text-slate-400"></i> Add Customer</button>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Vendors</p>
+                        <button onclick="closeNewMenu(); openModal('expenseModal')" class="w-full text-left py-1.5 text-sm font-medium hover:text-[#2ca01c] transition flex items-center gap-2"><i data-lucide="receipt" class="w-4 h-4 text-slate-400"></i> Expense / Bill</button>
+                        <button onclick="closeNewMenu(); switchView('expenses')" class="w-full text-left py-1.5 text-sm font-medium hover:text-[#2ca01c] transition flex items-center gap-2"><i data-lucide="credit-card" class="w-4 h-4 text-slate-400"></i> Pay Bills</button>
+                        <button onclick="closeNewMenu(); openContactModal('vendors')" class="w-full text-left py-1.5 text-sm font-medium hover:text-[#2ca01c] transition flex items-center gap-2"><i data-lucide="building-2" class="w-4 h-4 text-slate-400"></i> Add Vendor</button>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Other</p>
+                        <button onclick="closeNewMenu(); openModal('journalModal')" class="w-full text-left py-1.5 text-sm font-medium hover:text-[#2ca01c] transition flex items-center gap-2"><i data-lucide="book-open" class="w-4 h-4 text-slate-400"></i> Journal Entry</button>
+                        <button onclick="closeNewMenu(); switchView('import')" class="w-full text-left py-1.5 text-sm font-semibold text-[#2ca01c] hover:text-[#218015] transition flex items-center gap-2"><i data-lucide="upload-cloud" class="w-4 h-4"></i> Import Excel / Word</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation Links -->
+            <nav class="flex-1 overflow-y-auto py-3 px-3 space-y-1" id="navMenu"></nav>
+
+            <!-- Sidebar Footer -->
+            <div class="p-4 border-t border-slate-700/70">
+                <div class="flex items-center gap-3">
+                    <div id="sidebarCompanyInitials" class="w-9 h-9 rounded-lg bg-emerald-600/20 text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">GT</div>
+                    <div class="min-w-0">
+                        <div id="sidebarCompanyName" class="text-xs font-semibold text-white truncate">Global Trade Corp</div>
+                        <div class="text-[11px] text-slate-400">Local Storage Mode</div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Column -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Top Header -->
+            <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-20 no-print">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar(true)" class="lg:hidden p-2 -ml-2 text-slate-600 hover:bg-slate-100 rounded-lg">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                    <h1 id="pageTitle" class="text-lg font-bold text-slate-900">Dashboard</h1>
+                </div>
+                <!-- QuickBooks Global Search Bar -->
+                <div class="hidden md:flex items-center flex-1 max-w-md mx-6 relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3"></i>
+                    <input id="globalSearchInput" type="text" oninput="handleGlobalSearch(this.value)" onblur="setTimeout(()=>document.getElementById('globalSearchResults')?.classList.add('hidden'),200)" placeholder="Search invoices, expenses, customers, accounts..." class="w-full pl-9 pr-4 py-1.5 text-xs bg-slate-100 border border-slate-200 rounded-full focus:bg-white focus:ring-2 focus:ring-[#2ca01c] outline-none transition">
+                    <div id="globalSearchResults" class="hidden absolute top-10 left-0 right-0 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-72 overflow-y-auto divide-y divide-slate-100"></div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="ghSyncStatusBtn" onclick="syncToGitHub(true)" title="Sync with GitHub Cloud Backup" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-200 transition">
+                        <i data-lucide="cloud-off" class="w-3.5 h-3.5"></i> <span id="ghSyncLabel">Local Only</span>
+                    </button>
+                    <button onclick="openModal('invoiceModal')" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#2ca01c] text-white rounded-lg hover:bg-[#218015] transition shadow-sm">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> New Invoice
+                    </button>
+                    <button onclick="switchView('import')" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-emerald-50 text-[#218015] border border-emerald-200 rounded-lg hover:bg-emerald-100 transition">
+                        <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i> Import File
+                    </button>
+                    <button onclick="openModal('expenseModal')" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-200 transition">
+                        <i data-lucide="receipt" class="w-3.5 h-3.5"></i> Expense
+                    </button>
+                    <button onclick="exportAllDataJSON()" title="Export JSON Backup" class="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dynamic View Container -->
+            <main id="mainContent" class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto fade-in">
+                <!-- Views injected here -->
+            </main>
+        </div>
+    </div>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- Create Invoice Modal -->
+    <div id="invoiceModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-900 flex items-center gap-2"><i data-lucide="file-plus" class="w-5 h-5 text-brand-600"></i> Create New Invoice</h3>
+                <button onclick="closeModal('invoiceModal')" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="invoiceForm" onsubmit="saveInvoice(event)" class="p-6 overflow-y-auto space-y-5 flex-1">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Customer *</label>
+                        <select id="invCustomer" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Issue Date *</label>
+                        <input type="date" id="invDate" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Due Date *</label>
+                        <input type="date" id="invDueDate" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- Dynamic Line Items -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-semibold text-slate-600 uppercase tracking-wider">Line Items</label>
+                        <button type="button" onclick="addInvoiceLineItem()" class="text-xs font-medium text-brand-600 hover:text-brand-800 flex items-center gap-1">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add Row
+                        </button>
+                    </div>
+                    <div class="border border-slate-200 rounded-xl overflow-x-auto">
+                        <table class="w-full text-sm text-left min-w-[540px]">
+                            <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                                <tr>
+                                    <th class="px-3 py-2">Description</th>
+                                    <th class="px-2 py-2 w-20">Qty</th>
+                                    <th class="px-2 py-2 w-28">Unit Price</th>
+                                    <th class="px-2 py-2 w-20">Tax %</th>
+                                    <th class="px-3 py-2 w-28 text-right">Amount</th>
+                                    <th class="px-2 py-2 w-10"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="invoiceLineItemsBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Totals & Status -->
+                <div class="flex flex-col sm:flex-row justify-between gap-4 pt-2">
+                    <div class="w-full sm:w-1/2 space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Initial Status</label>
+                            <select id="invStatus" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none">
+                                <option value="Sent">Sent (Open AR)</option>
+                                <option value="Draft">Draft (No Ledger Post)</option>
+                                <option value="Paid">Paid (Post Cash & Revenue)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Notes / Terms</label>
+                            <input type="text" id="invNotes" placeholder="Thank you for your business! Net 30." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                    </div>
+                    <div class="w-full sm:w-64 bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2 text-sm">
+                        <div class="flex justify-between text-slate-600"><span>Subtotal:</span><span id="invSubtotalDisplay" class="font-medium">$0.00</span></div>
+                        <div class="flex justify-between text-slate-600"><span>Tax Total:</span><span id="invTaxDisplay" class="font-medium">$0.00</span></div>
+                        <div class="border-t border-slate-200 pt-2 flex justify-between text-base font-bold text-slate-900"><span>Total:</span><span id="invTotalDisplay">$0.00</span></div>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('invoiceModal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-brand-600 text-white hover:bg-brand-700 rounded-lg shadow-sm">Save Invoice</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Expense / Bill Modal -->
+    <div id="expenseModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-900 flex items-center gap-2"><i data-lucide="receipt" class="w-5 h-5 text-rose-600"></i> Record Bill / Expense</h3>
+                <button onclick="closeModal('expenseModal')" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="expenseForm" onsubmit="saveExpense(event)" class="p-6 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Vendor *</label>
+                        <select id="expVendor" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-brand-500"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Expense Category *</label>
+                        <select id="expCategory" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-brand-500"></select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Amount *</label>
+                        <input type="number" id="expAmount" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Date *</label>
+                        <input type="date" id="expDate" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Payment Method</label>
+                        <select id="expMethod" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Corporate Card">Corporate Card</option>
+                            <option value="Cash">Cash</option>
+                            <option value="Check">Check</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Payment Status *</label>
+                        <select id="expStatus" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-brand-500">
+                            <option value="Paid">Paid (Deduct Cash)</option>
+                            <option value="Unpaid">Unpaid (Accounts Payable)</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Description / Memo</label>
+                    <input type="text" id="expMemo" placeholder="e.g., Monthly office rent or cloud server fees" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('expenseModal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-brand-600 text-white hover:bg-brand-700 rounded-lg shadow-sm">Save Expense</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Manual Journal Entry Modal -->
+    <div id="journalModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-900 flex items-center gap-2"><i data-lucide="book-open" class="w-5 h-5 text-brand-600"></i> New Double-Entry Journal Entry</h3>
+                <button onclick="closeModal('journalModal')" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="journalForm" onsubmit="saveManualJournal(event)" class="p-6 overflow-y-auto space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Entry Date *</label>
+                        <input type="date" id="jeDate" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Reference / Memo *</label>
+                        <input type="text" id="jeMemo" required placeholder="e.g., Owner capital injection" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-semibold text-slate-600 uppercase">Journal Lines</span>
+                        <button type="button" onclick="addJournalLine()" class="text-xs font-medium text-brand-600 hover:text-brand-800 flex items-center gap-1">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add Line
+                        </button>
+                    </div>
+                    <div class="border border-slate-200 rounded-xl overflow-x-auto">
+                        <table class="w-full text-sm min-w-[480px]">
+                            <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                                <tr>
+                                    <th class="px-3 py-2 text-left">Account</th>
+                                    <th class="px-2 py-2 w-32 text-right">Debit</th>
+                                    <th class="px-2 py-2 w-32 text-right">Credit</th>
+                                    <th class="px-2 py-2 w-10"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="journalLinesBody" class="divide-y divide-slate-100"></tbody>
+                            <tfoot class="bg-slate-50 font-bold text-slate-800">
+                                <tr>
+                                    <td class="px-3 py-2 text-right">Totals:</td>
+                                    <td class="px-2 py-2 text-right" id="jeTotalDebit">$0.00</td>
+                                    <td class="px-2 py-2 text-right" id="jeTotalCredit">$0.00</td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    <p id="jeBalanceWarning" class="text-xs mt-2 font-medium text-emerald-600">Balanced (Difference: $0.00)</p>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('journalModal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+                    <button type="submit" id="jeSubmitBtn" class="px-5 py-2 text-sm font-medium bg-brand-600 text-white hover:bg-brand-700 rounded-lg shadow-sm">Post Entry</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Contact (Customer / Vendor) Modal -->
+    <div id="contactModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-900" id="contactModalTitle">Add Contact</h3>
+                <button onclick="closeModal('contactModal')" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="contactForm" onsubmit="saveContact(event)" class="p-6 space-y-4">
+                <input type="hidden" id="contactId">
+                <input type="hidden" id="contactType">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Company / Full Name *</label>
+                    <input type="text" id="contactName" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Email *</label>
+                    <input type="email" id="contactEmail" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Phone</label>
+                    <input type="text" id="contactPhone" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Address</label>
+                    <textarea id="contactAddress" rows="2" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('contactModal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-brand-600 text-white hover:bg-brand-700 rounded-lg shadow-sm">Save Contact</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Invoice Print Preview Modal -->
+    <div id="printPreviewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="px-6 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50 no-print">
+                <span class="font-semibold text-slate-800 text-sm">Invoice Preview</span>
+                <div class="flex items-center gap-2">
+                    <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-brand-600 text-white rounded-lg hover:bg-brand-700">
+                        <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print / PDF
+                    </button>
+                    <button onclick="closeModal('printPreviewModal')" class="text-slate-400 hover:text-slate-700 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+            </div>
+            <div id="printArea" class="p-8 overflow-y-auto bg-white text-slate-800"></div>
+        </div>
+    </div>
+
+    <!-- ==================== APPLICATION SCRIPT ==================== -->
+    <script>
+        const STORAGE_KEY = 'ledgerflow_books_data_v1';
+        let currentView = 'dashboard';
+        let cashFlowChartInstance = null;
+        let expenseChartInstance = null;
+        let directoryTab = 'customers';
+        let reportTab = 'pnl';
+
+        // Default Chart of Accounts (Standard Double-Entry)
+        const DEFAULT_ACCOUNTS = [
+            { code: '1010', name: 'Cash & Bank', type: 'Asset' },
+            { code: '1200', name: 'Accounts Receivable', type: 'Asset' },
+            { code: '1500', name: 'Office Equipment', type: 'Asset' },
+            { code: '2000', name: 'Accounts Payable', type: 'Liability' },
+            { code: '2100', name: 'Sales Tax Payable', type: 'Liability' },
+            { code: '3000', name: 'Owner\'s Equity', type: 'Equity' },
+            { code: '4000', name: 'Sales Revenue', type: 'Revenue' },
+            { code: '4100', name: 'Consulting Income', type: 'Revenue' },
+            { code: '5000', name: 'Office Rent', type: 'Expense' },
+            { code: '5100', name: 'Software & Subscriptions', type: 'Expense' },
+            { code: '5200', name: 'Utilities & Internet', type: 'Expense' },
+            { code: '5300', name: 'Payroll & Wages', type: 'Expense' },
+            { code: '5400', name: 'Marketing & Advertising', type: 'Expense' },
+            { code: '5500', name: 'Travel & Supplies', type: 'Expense' }
+        ];
+
+        // Generate realistic pre-loaded demo data
+        function getInitialData() {
+            const today = new Date();
+            const fmt = (offsetDays) => {
+                const d = new Date(today);
+                d.setDate(d.getDate() + offsetDays);
+                return d.toISOString().split('T')[0];
+            };
+
+            return {
+                settings: {
+                    companyName: 'Global Trade Corp',
+                    address: '1200 Commerce Blvd, Suite 400, Dhaka 1212',
+                    taxId: 'BIN-984321-009',
+                    currency: '$',
+                    defaultTax: 5,
+                    dateFormat: 'dd/mm/yyyy'
+                },
+                accounts: JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS)),
+                importHistory: [],
+                bankTransactions: [
+                    { id: 'BT-101', date: fmt(-2), desc: 'STRIPE TRANSFER #88412', type: 'in', amount: 3360.00, status: 'For Review', suggestedCat: '4000' },
+                    { id: 'BT-102', date: fmt(-3), desc: 'AWS CLOUD SERVICES', type: 'out', amount: 285.50, status: 'For Review', suggestedCat: '5100' },
+                    { id: 'BT-103', date: fmt(-4), desc: 'DESCO ELECTRICITY BILL', type: 'out', amount: 140.00, status: 'For Review', suggestedCat: '5200' },
+                    { id: 'BT-104', date: fmt(-6), desc: 'CLIENT WIRE - ACME LOGISTICS', type: 'in', amount: 4725.00, status: 'Categorized', suggestedCat: '4000' }
+                ],
+                products: [
+                    { id: 'p1', sku: 'SRV-001', name: 'Freight Consulting Services', type: 'Service', price: 4500, incomeAcc: '4100', desc: 'Advisory & logistics optimization' },
+                    { id: 'p2', sku: 'PRD-104', name: 'Bulk Product Supply - Batch A', type: 'Inventory', price: 320, incomeAcc: '4000', desc: 'Standard wholesale unit' },
+                    { id: 'p3', sku: 'LIC-200', name: 'Annual Software Licensing', type: 'Service', price: 1800, incomeAcc: '4000', desc: '12-month SaaS enterprise seat' }
+                ],
+                customers: [
+                    { id: 'c1', name: 'Acme Logistics Ltd', email: 'ap@acmelogistics.com', phone: '+1 555-0192', address: '44 Harbor Way, NY' },
+                    { id: 'c2', name: 'Apex Retail Group', email: 'finance@apexretail.com', phone: '+1 555-0148', address: '890 Market St, CA' },
+                    { id: 'c3', name: 'Nova Tech Solutions', email: 'billing@novatech.io', phone: '+1 555-0177', address: '210 Innovation Dr, TX' }
+                ],
+                vendors: [
+                    { id: 'v1', name: 'CloudScale Hosting', email: 'billing@cloudscale.com', phone: '+1 800-555-0100', address: '100 Server Ave, WA' },
+                    { id: 'v2', name: 'Metro Properties', email: 'rent@metroprop.com', phone: '+1 555-0123', address: '1200 Commerce Blvd' },
+                    { id: 'v3', name: 'City Power & Net', email: 'service@citypower.com', phone: '+1 555-0166', address: '55 Utility Plaza' }
+                ],
+                invoices: [
+                    {
+                        id: 'INV-1001', customerId: 'c1', date: fmt(-45), dueDate: fmt(-15), status: 'Paid', notes: 'Q4 Logistics Retainer',
+                        items: [{ desc: 'Freight Consulting Services', qty: 1, price: 4500, tax: 5 }],
+                        subtotal: 4500, taxTotal: 225, total: 4725
+                    },
+                    {
+                        id: 'INV-1002', customerId: 'c2', date: fmt(-20), dueDate: fmt(10), status: 'Sent', notes: 'Net 30 Terms',
+                        items: [{ desc: 'Bulk Product Supply - Batch A', qty: 10, price: 320, tax: 5 }],
+                        subtotal: 3200, taxTotal: 160, total: 3360
+                    },
+                    {
+                        id: 'INV-1003', customerId: 'c3', date: fmt(-38), dueDate: fmt(-8), status: 'Overdue', notes: 'Please remit promptly',
+                        items: [{ desc: 'Annual Software Licensing', qty: 1, price: 1800, tax: 5 }],
+                        subtotal: 1800, taxTotal: 90, total: 1890
+                    }
+                ],
+                expenses: [
+                    { id: 'EXP-2001', vendorId: 'v2', categoryCode: '5000', amount: 2200, date: fmt(-28), method: 'Bank Transfer', status: 'Paid', memo: 'Monthly Office Rent' },
+                    { id: 'EXP-2002', vendorId: 'v1', categoryCode: '5100', amount: 450, date: fmt(-14), method: 'Corporate Card', status: 'Paid', memo: 'AWS & Cloud Hosting' },
+                    { id: 'EXP-2003', vendorId: 'v3', categoryCode: '5200', amount: 320, date: fmt(-5), method: 'Bank Transfer', status: 'Unpaid', memo: 'Electricity & Fiber Internet' }
+                ],
+                journalEntries: [
+                    // Opening Capital
+                    {
+                        id: 'JE-1001', date: fmt(-90), memo: 'Initial Owner Capital Deposit', source: 'Manual',
+                        lines: [
+                            { accountCode: '1010', debit: 50000, credit: 0 },
+                            { accountCode: '3000', debit: 0, credit: 50000 }
+                        ]
+                    },
+                    // Equipment purchase
+                    {
+                        id: 'JE-1002', date: fmt(-75), memo: 'Purchase Office Equipment', source: 'Manual',
+                        lines: [
+                            { accountCode: '1500', debit: 8000, credit: 0 },
+                            { accountCode: '1010', debit: 0, credit: 8000 }
+                        ]
+                    },
+                    // Previous month revenue for chart
+                    {
+                        id: 'JE-1003', date: fmt(-60), memo: 'Prior Sales Revenue Collected', source: 'Manual',
+                        lines: [
+                            { accountCode: '1010', debit: 6200, credit: 0 },
+                            { accountCode: '4000', debit: 0, credit: 6200 }
+                        ]
+                    },
+                    // INV-1001 Issued & Paid
+                    {
+                        id: 'JE-1004', date: fmt(-45), memo: 'Invoice INV-1001 Issued (Acme Logistics Ltd)', source: 'Invoice',
+                        lines: [
+                            { accountCode: '1200', debit: 4725, credit: 0 },
+                            { accountCode: '4000', debit: 0, credit: 4500 },
+                            { accountCode: '2100', debit: 0, credit: 225 }
+                        ]
+                    },
+                    {
+                        id: 'JE-1005', date: fmt(-35), memo: 'Payment Received for INV-1001', source: 'Payment',
+                        lines: [
+                            { accountCode: '1010', debit: 4725, credit: 0 },
+                            { accountCode: '1200', debit: 0, credit: 4725 }
+                        ]
+                    },
+                    // INV-1002 Issued
+                    {
+                        id: 'JE-1006', date: fmt(-20), memo: 'Invoice INV-1002 Issued (Apex Retail Group)', source: 'Invoice',
+                        lines: [
+                            { accountCode: '1200', debit: 3360, credit: 0 },
+                            { accountCode: '4000', debit: 0, credit: 3200 },
+                            { accountCode: '2100', debit: 0, credit: 160 }
+                        ]
+                    },
+                    // INV-1003 Issued
+                    {
+                        id: 'JE-1007', date: fmt(-38), memo: 'Invoice INV-1003 Issued (Nova Tech Solutions)', source: 'Invoice',
+                        lines: [
+                            { accountCode: '1200', debit: 1890, credit: 0 },
+                            { accountCode: '4000', debit: 0, credit: 1800 },
+                            { accountCode: '2100', debit: 0, credit: 90 }
+                        ]
+                    },
+                    // Expenses
+                    {
+                        id: 'JE-1008', date: fmt(-28), memo: 'Expense EXP-2001: Monthly Office Rent', source: 'Expense',
+                        lines: [
+                            { accountCode: '5000', debit: 2200, credit: 0 },
+                            { accountCode: '1010', debit: 0, credit: 2200 }
+                        ]
+                    },
+                    {
+                        id: 'JE-1009', date: fmt(-14), memo: 'Expense EXP-2002: AWS & Cloud Hosting', source: 'Expense',
+                        lines: [
+                            { accountCode: '5100', debit: 450, credit: 0 },
+                            { accountCode: '1010', debit: 0, credit: 450 }
+                        ]
+                    },
+                    {
+                        id: 'JE-1010', date: fmt(-5), memo: 'Bill EXP-2003: Electricity & Fiber Internet', source: 'Bill',
+                        lines: [
+                            { accountCode: '5200', debit: 320, credit: 0 },
+                            { accountCode: '2000', debit: 0, credit: 320 }
+                        ]
+                    }
+                ]
+            };
+        }
+
+        let appData = loadData();
+
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (!parsed.importHistory) parsed.importHistory = [];
+                    return parsed;
+                }
+            } catch (e) { console.error(e); }
+            const init = getInitialData();
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(init));
+            return init;
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            updateCompanyHeader();
+            scheduleGitHubAutoSync();
+        }
+
+        function formatCurrency(val) {
+            const sym = appData.settings.currency || '$';
+            const num = Number(val) || 0;
+            const sign = num < 0 ? '-' : '';
+            return `${sign}${sym}${Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        }
+
+        function getAccountBalance(code) {
+            const acc = appData.accounts.find(a => a.code === code);
+            if (!acc) return 0;
+            let debit = 0, credit = 0;
+            appData.journalEntries.forEach(je => {
+                je.lines.forEach(line => {
+                    if (line.accountCode === code) {
+                        debit += Number(line.debit) || 0;
+                        credit += Number(line.credit) || 0;
+                    }
+                });
+            });
+            // Normal balances: Asset & Expense = Debit - Credit; Liability, Equity, Revenue = Credit - Debit
+            if (acc.type === 'Asset' || acc.type === 'Expense') {
+                return debit - credit;
+            }
+            return credit - debit;
+        }
+
+        function getSummaryTotals() {
+            const cash = getAccountBalance('1010');
+            const ar = getAccountBalance('1200');
+            const ap = getAccountBalance('2000');
+            const revenue = appData.accounts.filter(a => a.type === 'Revenue').reduce((s, a) => s + getAccountBalance(a.code), 0);
+            const expenses = appData.accounts.filter(a => a.type === 'Expense').reduce((s, a) => s + getAccountBalance(a.code), 0);
+            return { cash, ar, ap, revenue, expenses, netIncome: revenue - expenses };
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            const colors = type === 'success'
+                ? 'bg-slate-900 text-white border-emerald-500'
+                : type === 'error'
+                ? 'bg-rose-600 text-white border-rose-800'
+                : 'bg-brand-600 text-white border-brand-800';
+            el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border-l-4 text-sm font-medium fade-in ${colors}`;
+            el.innerHTML = `<i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle'}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            container.appendChild(el);
+            lucide.createIcons();
+            setTimeout(() => { el.remove(); }, 3200);
+        }
+
+        function updateCompanyHeader() {
+            document.getElementById('sidebarCompanyName').textContent = appData.settings.companyName;
+            const parts = appData.settings.companyName.trim().split(/\s+/);
+            const initials = parts.length >= 2 ? (parts[0][0] + parts[1][0]) : parts[0].slice(0, 2);
+            document.getElementById('sidebarCompanyInitials').textContent = initials.toUpperCase();
+        }
+
+        function toggleSidebar(open) {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (open) {
+                sidebar.classList.remove('-translate-x-full');
+                backdrop.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                backdrop.classList.add('hidden');
+            }
+        }
+
+        function toggleNewMenu(e) {
+            e.stopPropagation();
+            const menu = document.getElementById('qbNewMenu');
+            menu.classList.toggle('hidden');
+            lucide.createIcons();
+        }
+        function closeNewMenu() {
+            const menu = document.getElementById('qbNewMenu');
+            if (menu) menu.classList.add('hidden');
+        }
+        document.addEventListener('click', (e) => {
+            const menu = document.getElementById('qbNewMenu');
+            if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target)) {
+                menu.classList.add('hidden');
+            }
+        });
+
+        // ==================== NAVIGATION ====================
+        const NAV_ITEMS = [
+            { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+            { id: 'banking', label: 'Transactions (Bank)', icon: 'landmark' },
+            { id: 'invoices', label: 'Sales & Invoices', icon: 'file-text' },
+            { id: 'expenses', label: 'Vendors & Bills', icon: 'receipt' },
+            { id: 'products', label: 'Products & Services', icon: 'package' },
+            { id: 'ledger', label: 'Chart of Accounts', icon: 'book-open' },
+            { id: 'directory', label: 'Customers & Vendors', icon: 'users' },
+            { id: 'reports', label: 'Reports', icon: 'bar-chart-3' },
+            { id: 'import', label: 'Import Center', icon: 'upload-cloud' },
+            { id: 'settings', label: 'Settings', icon: 'settings' }
+        ];
+
+        function renderNav() {
+            const nav = document.getElementById('navMenu');
+            nav.innerHTML = NAV_ITEMS.map(item => `
+                <button onclick="switchView('${item.id}')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                    currentView === item.id
+                        ? 'bg-brand-600 text-white shadow-md shadow-brand-600/20'
+                        : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                }">
+                    <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+                    <span>${item.label}</span>
+                </button>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function switchView(viewId) {
+            currentView = viewId;
+            const navItem = NAV_ITEMS.find(n => n.id === viewId);
+            document.getElementById('pageTitle').textContent = navItem ? navItem.label : 'Dashboard';
+            renderNav();
+            toggleSidebar(false);
+
+            const main = document.getElementById('mainContent');
+            if (viewId === 'dashboard') renderDashboard(main);
+            else if (viewId === 'banking') renderBankingView(main);
+            else if (viewId === 'invoices') renderInvoicesView(main);
+            else if (viewId === 'expenses') renderExpensesView(main);
+            else if (viewId === 'products') renderProductsView(main);
+            else if (viewId === 'ledger') renderLedgerView(main);
+            else if (viewId === 'directory') renderDirectoryView(main);
+            else if (viewId === 'reports') renderReportsView(main);
+            else if (viewId === 'import') renderImportView(main);
+            else if (viewId === 'settings') renderSettingsView(main);
+
+            lucide.createIcons();
+        }
+        // ==================== GLOBAL SEARCH ====================
+        function handleGlobalSearch(q) {
+            const box = document.getElementById('globalSearchResults');
+            if (!box) return;
+            const query = q.trim().toLowerCase();
+            if (!query) { box.classList.add('hidden'); return; }
+            const hits = [];
+            appData.invoices.filter(i => i.id.toLowerCase().includes(query) || (i.notes || '').toLowerCase().includes(query)).forEach(i => hits.push({ label: `Invoice ${i.id} — ${formatCurrency(i.total)}`, sub: i.status, view: 'invoices' }));
+            appData.expenses.filter(e => e.id.toLowerCase().includes(query) || (e.memo || '').toLowerCase().includes(query)).forEach(e => hits.push({ label: `Expense ${e.id} — ${formatCurrency(e.amount)}`, sub: e.memo, view: 'expenses' }));
+            appData.customers.filter(c => c.name.toLowerCase().includes(query)).forEach(c => hits.push({ label: c.name, sub: 'Customer', view: 'directory' }));
+            appData.accounts.filter(a => a.name.toLowerCase().includes(query) || a.code.includes(query)).forEach(a => hits.push({ label: `${a.code} · ${a.name}`, sub: a.type, view: 'ledger' }));
+
+            if (!hits.length) {
+                box.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">No matches found for "${q}"</div>`;
+            } else {
+                box.innerHTML = hits.slice(0, 8).map(h => `
+                    <button onclick="switchView('${h.view}'); document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-3.5 py-2 hover:bg-emerald-50 flex justify-between items-center text-xs">
+                        <span class="font-semibold text-slate-800">${h.label}</span>
+                        <span class="text-slate-400">${h.sub}</span>
+                    </button>
+                `).join('');
+            }
+            box.classList.remove('hidden');
+        }
+
+        // ==================== BANK FEED & TRANSACTIONS (QUICKBOOKS STYLE) ====================
+        function renderBankingView(container) {
+            if (!appData.bankTransactions) appData.bankTransactions = [];
+            const forReview = appData.bankTransactions.filter(b => b.status === 'For Review');
+            const categorized = appData.bankTransactions.filter(b => b.status === 'Categorized');
+            const cashBal = getAccountBalance('1010');
+
+            container.innerHTML = `
+                <div class="space-y-5">
+                    <!-- Bank Account Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-[#0077c5] text-white rounded-2xl p-5 shadow-md">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="text-xs font-medium text-sky-100 uppercase tracking-wider">Main Checking Account</p>
+                                    <p class="text-2xl font-bold mt-1">${formatCurrency(cashBal)}</p>
+                                </div>
+                                <span class="px-2 py-0.5 text-[10px] font-bold bg-white/20 rounded-full">Live Feed</span>
+                            </div>
+                            <p class="text-xs text-sky-100 mt-3">${forReview.length} transactions to review</p>
+                        </div>
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+                            <div>
+                                <p class="text-xs font-semibold text-slate-400 uppercase">Accounts Receivable</p>
+                                <p class="text-xl font-bold text-slate-900 mt-1">${formatCurrency(getAccountBalance('1200'))}</p>
+                            </div>
+                            <button onclick="switchView('invoices')" class="text-xs font-semibold text-[#2ca01c] hover:underline text-left mt-2">Review open invoices →</button>
+                        </div>
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+                            <div>
+                                <p class="text-xs font-semibold text-slate-400 uppercase">Accounts Payable</p>
+                                <p class="text-xl font-bold text-slate-900 mt-1">${formatCurrency(getAccountBalance('2000'))}</p>
+                            </div>
+                            <button onclick="switchView('expenses')" class="text-xs font-semibold text-[#2ca01c] hover:underline text-left mt-2">Review unpaid bills →</button>
+                        </div>
+                    </div>
+
+                    <!-- Bank Feed Table -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+                            <div>
+                                <h2 class="text-sm font-bold text-slate-900">Bank Transactions — For Review (${forReview.length})</h2>
+                                <p class="text-xs text-slate-500">Categorize and click <strong>Add</strong> to post directly to your General Ledger.</p>
+                            </div>
+                            <button onclick="switchView('import')" class="px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg hover:bg-slate-100">Upload Bank CSV/Excel</button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                                    <tr>
+                                        <th class="px-5 py-3">Date</th>
+                                        <th class="px-5 py-3">Bank Description</th>
+                                        <th class="px-5 py-3">Spent</th>
+                                        <th class="px-5 py-3">Received</th>
+                                        <th class="px-5 py-3">Category / Account</th>
+                                        <th class="px-5 py-3 text-right">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    ${forReview.length ? forReview.map(bt => `
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-5 py-3 text-slate-500 whitespace-nowrap">${bt.date}</td>
+                                            <td class="px-5 py-3 font-medium text-slate-800">${bt.desc}</td>
+                                            <td class="px-5 py-3 font-mono text-rose-600">${bt.type === 'out' ? formatCurrency(bt.amount) : '—'}</td>
+                                            <td class="px-5 py-3 font-mono text-emerald-600">${bt.type === 'in' ? formatCurrency(bt.amount) : '—'}</td>
+                                            <td class="px-5 py-3">
+                                                <select id="bt-cat-${bt.id}" class="px-2.5 py-1 text-xs border border-slate-300 rounded-lg bg-white outline-none">
+                                                    ${appData.accounts.map(a => `<option value="${a.code}" ${a.code === bt.suggestedCat ? 'selected' : ''}>${a.code} — ${a.name}</option>`).join('')}
+                                                </select>
+                                            </td>
+                                            <td class="px-5 py-3 text-right">
+                                                <button onclick="categorizeBankTxn('${bt.id}')" class="px-3 py-1 text-xs font-bold bg-[#2ca01c] text-white rounded-lg hover:bg-[#218015]">Add</button>
+                                            </td>
+                                        </tr>
+                                    `).join('') : `<tr><td colspan="6" class="px-5 py-6 text-center text-slate-400 text-xs">All caught up! No transactions waiting for review.</td></tr>`}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Categorized History -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-5 py-3 border-b border-slate-100 bg-slate-50">
+                            <h3 class="text-xs font-bold text-slate-600 uppercase">Categorized / Posted (${categorized.length})</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-left">
+                                <tbody class="divide-y divide-slate-100">
+                                    ${categorized.map(bt => `
+                                        <tr>
+                                            <td class="px-5 py-2.5 text-slate-500">${bt.date}</td>
+                                            <td class="px-5 py-2.5 font-medium text-slate-700">${bt.desc}</td>
+                                            <td class="px-5 py-2.5 text-emerald-600 font-semibold">Added to Ledger</td>
+                                            <td class="px-5 py-2.5 text-right font-mono font-bold">${formatCurrency(bt.amount)}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function categorizeBankTxn(id) {
+            const bt = (appData.bankTransactions || []).find(b => b.id === id);
+            if (!bt) return;
+            const accCode = document.getElementById(`bt-cat-${id}`)?.value || bt.suggestedCat;
+            bt.status = 'Categorized';
+            const lines = bt.type === 'in'
+                ? [{ accountCode: '1010', debit: bt.amount, credit: 0 }, { accountCode: accCode, debit: 0, credit: bt.amount }]
+                : [{ accountCode: accCode, debit: bt.amount, credit: 0 }, { accountCode: '1010', debit: 0, credit: bt.amount }];
+            appData.journalEntries.push({
+                id: 'JE-BNK-' + Date.now().toString().slice(-4),
+                date: bt.date, memo: `Bank Feed: ${bt.desc}`, source: 'Bank Feed', lines
+            });
+            saveData();
+            showToast(`Categorized "${bt.desc}" and posted to ledger.`);
+            renderBankingView(document.getElementById('mainContent'));
+        }
+
+        // ==================== PRODUCTS & SERVICES ====================
+        function renderProductsView(container) {
+            if (!appData.products) appData.products = [];
+            container.innerHTML = `
+                <div class="space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <p class="text-sm text-slate-500">Manage products, inventory items, and billable services for faster invoicing.</p>
+                        <button onclick="addQuickProduct()" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold bg-[#2ca01c] text-white rounded-xl hover:bg-[#218015] shadow-sm">
+                            <i data-lucide="plus" class="w-4 h-4"></i> New Product / Service
+                        </button>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                                    <tr>
+                                        <th class="px-5 py-3">SKU</th>
+                                        <th class="px-5 py-3">Name</th>
+                                        <th class="px-5 py-3">Type</th>
+                                        <th class="px-5 py-3">Description</th>
+                                        <th class="px-5 py-3 text-right">Sales Price</th>
+                                        <th class="px-5 py-3 text-right">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    ${appData.products.map(p => `
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-5 py-3 font-mono text-xs text-slate-500">${p.sku}</td>
+                                            <td class="px-5 py-3 font-bold text-slate-800">${p.name}</td>
+                                            <td class="px-5 py-3"><span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600">${p.type}</span></td>
+                                            <td class="px-5 py-3 text-slate-500 text-xs">${p.desc || '—'}</td>
+                                            <td class="px-5 py-3 text-right font-bold text-slate-900">${formatCurrency(p.price)}</td>
+                                            <td class="px-5 py-3 text-right">
+                                                <button onclick="appData.products=appData.products.filter(x=>x.id!=='${p.id}'); saveData(); switchView('products');" class="text-slate-400 hover:text-rose-600 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                            </td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function addQuickProduct() {
+            const sku = 'ITEM-' + Math.floor(100 + Math.random() * 899);
+            appData.products.unshift({
+                id: 'p' + Date.now(), sku, name: 'New Service Item', type: 'Service', price: 250, incomeAcc: '4000', desc: 'Added to catalog'
+            });
+            saveData();
+            showToast(`Added ${sku} to Products & Services.`);
+            switchView('products');
+        }
+
+        // ==================== 1. DASHBOARD ====================
+        function renderDashboard(container) {
+            const s = getSummaryTotals();
+            const kpis = [
+                { label: 'Total Revenue', value: s.revenue, icon: 'trending-up', color: 'text-emerald-600 bg-emerald-50' },
+                { label: 'Total Expenses', value: s.expenses, icon: 'trending-down', color: 'text-rose-600 bg-rose-50' },
+                { label: 'Net Income', value: s.netIncome, icon: 'wallet', color: 'text-brand-600 bg-brand-50' },
+                { label: 'Cash Balance', value: s.cash, icon: 'landmark', color: 'text-sky-600 bg-sky-50' },
+                { label: 'Accounts Receivable', value: s.ar, icon: 'arrow-down-left', color: 'text-amber-600 bg-amber-50' },
+                { label: 'Accounts Payable', value: s.ap, icon: 'arrow-up-right', color: 'text-purple-600 bg-purple-50' }
+            ];
+
+            const recentEntries = [...appData.journalEntries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+
+            container.innerHTML = `
+                <!-- Quick Actions Banner -->
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                    <div>
+                        <p class="text-sm text-slate-500">Financial overview for <span class="font-semibold text-slate-800">${appData.settings.companyName}</span></p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="openModal('invoiceModal')" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-brand-600 text-white rounded-xl hover:bg-brand-700 shadow-sm transition">
+                            <i data-lucide="plus" class="w-4 h-4"></i> New Invoice
+                        </button>
+                        <button onclick="openModal('expenseModal')" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 shadow-sm transition">
+                            <i data-lucide="receipt" class="w-4 h-4 text-rose-500"></i> Record Expense
+                        </button>
+                        <button onclick="openModal('journalModal')" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 shadow-sm transition">
+                            <i data-lucide="book-open" class="w-4 h-4 text-brand-500"></i> Journal Entry
+                        </button>
+                    </div>
+                </div>
+
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                    ${kpis.map(k => `
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                            <div>
+                                <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">${k.label}</p>
+                                <p class="text-2xl font-bold text-slate-900 mt-1">${formatCurrency(k.value)}</p>
+                            </div>
+                            <div class="w-11 h-11 rounded-xl flex items-center justify-center ${k.color}">
+                                <i data-lucide="${k.icon}" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <!-- Charts Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                    <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                        <h2 class="text-sm font-bold text-slate-900 mb-4">Cash Flow & Profit/Loss (Last 6 Months)</h2>
+                        <div class="h-64 relative">
+                            <canvas id="cashFlowChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+                        <h2 class="text-sm font-bold text-slate-900 mb-4">Expense Breakdown</h2>
+                        <div class="h-64 relative flex items-center justify-center">
+                            <canvas id="expenseChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Transactions -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                        <h2 class="text-sm font-bold text-slate-900">Recent Ledger Activity</h2>
+                        <button onclick="switchView('ledger')" class="text-xs font-semibold text-brand-600 hover:underline">View General Ledger →</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                                <tr>
+                                    <th class="px-5 py-3">Date</th>
+                                    <th class="px-5 py-3">Reference</th>
+                                    <th class="px-5 py-3">Source</th>
+                                    <th class="px-5 py-3 text-right">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${recentEntries.map(je => {
+                                    const total = je.lines.reduce((s, l) => s + (Number(l.debit) || 0), 0);
+                                    return `
+                                    <tr class="hover:bg-slate-50/70">
+                                        <td class="px-5 py-3 text-slate-500 whitespace-nowrap">${je.date}</td>
+                                        <td class="px-5 py-3 font-medium text-slate-800">${je.memo}</td>
+                                        <td class="px-5 py-3"><span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600">${je.source}</span></td>
+                                        <td class="px-5 py-3 text-right font-semibold text-slate-900">${formatCurrency(total)}</td>
+                                    </tr>`;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+
+            initDashboardCharts();
+        }
+
+        function initDashboardCharts() {
+            // Prepare 6 months labels
+            const months = [];
+            const now = new Date();
+            for (let i = 5; i >= 0; i--) {
+                const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                months.push({
+                    key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+                    label: d.toLocaleString('en-US', { month: 'short' }),
+                    rev: 0, exp: 0
+                });
+            }
+
+            appData.journalEntries.forEach(je => {
+                const ym = je.date.slice(0, 7);
+                const m = months.find(x => x.key === ym);
+                if (!m) return;
+                je.lines.forEach(l => {
+                    const acc = appData.accounts.find(a => a.code === l.accountCode);
+                    if (!acc) return;
+                    if (acc.type === 'Revenue') m.rev += (Number(l.credit) - Number(l.debit));
+                    if (acc.type === 'Expense') m.exp += (Number(l.debit) - Number(l.credit));
+                });
+            });
+
+            if (cashFlowChartInstance) cashFlowChartInstance.destroy();
+            const ctx1 = document.getElementById('cashFlowChart').getContext('2d');
+            cashFlowChartInstance = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: months.map(m => m.label),
+                    datasets: [
+                        { label: 'Revenue', data: months.map(m => m.rev), backgroundColor: '#10b981', borderRadius: 6 },
+                        { label: 'Expenses', data: months.map(m => m.exp), backgroundColor: '#f43f5e', borderRadius: 6 }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+
+            // Expense Breakdown Doughnut
+            const expAccounts = appData.accounts
+                .filter(a => a.type === 'Expense')
+                .map(a => ({ name: a.name, val: getAccountBalance(a.code) }))
+                .filter(x => x.val > 0);
+
+            if (expenseChartInstance) expenseChartInstance.destroy();
+            const ctx2 = document.getElementById('expenseChart').getContext('2d');
+            expenseChartInstance = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: expAccounts.length ? expAccounts.map(e => e.name) : ['No Expenses'],
+                    datasets: [{
+                        data: expAccounts.length ? expAccounts.map(e => e.val) : [1],
+                        backgroundColor: ['#6366f1', '#f43f5e', '#f59e0b', '#10b981', '#0ea5e9', '#8b5cf6'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    cutout: '65%',
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+                }
+            });
+        }
+
+        // ==================== 2. INVOICING & AR ====================
+        function renderInvoicesView(container) {
+            container.innerHTML = `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input id="invSearch" oninput="filterInvoicesTable()" type="text" placeholder="Search invoice # or customer..." class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-brand-500 outline-none w-60">
+                        <select id="invStatusFilter" onchange="filterInvoicesTable()" class="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white outline-none">
+                            <option value="All">All Statuses</option>
+                            <option value="Paid">Paid</option>
+                            <option value="Sent">Sent</option>
+                            <option value="Overdue">Overdue</option>
+                            <option value="Draft">Draft</option>
+                        </select>
+                    </div>
+                    <button onclick="openModal('invoiceModal')" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold bg-brand-600 text-white rounded-xl hover:bg-brand-700 shadow-sm">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Create Invoice
+                    </button>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                                <tr>
+                                    <th class="px-5 py-3">Invoice #</th>
+                                    <th class="px-5 py-3">Customer</th>
+                                    <th class="px-5 py-3">Issue Date</th>
+                                    <th class="px-5 py-3">Due Date</th>
+                                    <th class="px-5 py-3">Status</th>
+                                    <th class="px-5 py-3 text-right">Total</th>
+                                    <th class="px-5 py-3 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="invoicesTableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            filterInvoicesTable();
+        }
+
+        function filterInvoicesTable() {
+            const q = (document.getElementById('invSearch')?.value || '').toLowerCase();
+            const st = document.getElementById('invStatusFilter')?.value || 'All';
+            const tbody = document.getElementById('invoicesTableBody');
+            if (!tbody) return;
+
+            const filtered = appData.invoices.filter(inv => {
+                const cust = appData.customers.find(c => c.id === inv.customerId);
+                const cname = cust ? cust.name : 'Unknown';
+                const matchesQ = inv.id.toLowerCase().includes(q) || cname.toLowerCase().includes(q);
+                const matchesS = st === 'All' || inv.status === st;
+                return matchesQ && matchesS;
+            });
+
+            if (!filtered.length) {
+                tbody.innerHTML = `<tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">No invoices found.</td></tr>`;
+                return;
+            }
+
+            const badge = (s) => {
+                if (s === 'Paid') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                if (s === 'Sent') return 'bg-sky-50 text-sky-700 border-sky-200';
+                if (s === 'Overdue') return 'bg-rose-50 text-rose-700 border-rose-200';
+                return 'bg-slate-100 text-slate-600 border-slate-200';
+            };
+
+            tbody.innerHTML = filtered.map(inv => {
+                const cust = appData.customers.find(c => c.id === inv.customerId);
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-5 py-3 font-semibold text-brand-600">${inv.id}</td>
+                        <td class="px-5 py-3 font-medium text-slate-800">${cust ? cust.name : 'Unknown'}</td>
+                        <td class="px-5 py-3 text-slate-500">${inv.date}</td>
+                        <td class="px-5 py-3 text-slate-500">${inv.dueDate}</td>
+                        <td class="px-5 py-3"><span class="px-2.5 py-0.5 text-xs font-semibold rounded-full border ${badge(inv.status)}">${inv.status}</span></td>
+                        <td class="px-5 py-3 text-right font-bold text-slate-900">${formatCurrency(inv.total)}</td>
+                        <td class="px-5 py-3 text-right whitespace-nowrap space-x-1">
+                            ${inv.status !== 'Paid' ? `<button onclick="markInvoicePaid('${inv.id}')" class="px-2.5 py-1 text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg">Mark Paid</button>` : ''}
+                            <button onclick="previewInvoice('${inv.id}')" class="p-1.5 text-slate-500 hover:text-brand-600 hover:bg-slate-100 rounded-lg" title="View / Print"><i data-lucide="printer" class="w-4 h-4"></i></button>
+                            <button onclick="deleteInvoice('${inv.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function addInvoiceLineItem() {
+            const tbody = document.getElementById('invoiceLineItemsBody');
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="px-3 py-2"><input type="text" required placeholder="Service or product" class="inv-desc w-full px-2 py-1 border border-slate-200 rounded-lg text-sm"></td>
+                <td class="px-2 py-2"><input type="number" min="1" value="1" oninput="calcInvoiceTotals()" class="inv-qty w-full px-2 py-1 border border-slate-200 rounded-lg text-sm text-right"></td>
+                <td class="px-2 py-2"><input type="number" min="0" step="0.01" value="100" oninput="calcInvoiceTotals()" class="inv-price w-full px-2 py-1 border border-slate-200 rounded-lg text-sm text-right"></td>
+                <td class="px-2 py-2"><input type="number" min="0" step="0.1" value="${appData.settings.defaultTax}" oninput="calcInvoiceTotals()" class="inv-tax w-full px-2 py-1 border border-slate-200 rounded-lg text-sm text-right"></td>
+                <td class="px-3 py-2 text-right font-medium inv-row-total">$0.00</td>
+                <td class="px-2 py-2 text-center"><button type="button" onclick="this.closest('tr').remove(); calcInvoiceTotals();" class="text-slate-400 hover:text-rose-600"><i data-lucide="x" class="w-4 h-4"></i></button></td>
+            `;
+            tbody.appendChild(tr);
+            lucide.createIcons();
+            calcInvoiceTotals();
+        }
+
+        function calcInvoiceTotals() {
+            let subtotal = 0, taxTotal = 0;
+            document.querySelectorAll('#invoiceLineItemsBody tr').forEach(tr => {
+                const qty = parseFloat(tr.querySelector('.inv-qty').value) || 0;
+                const price = parseFloat(tr.querySelector('.inv-price').value) || 0;
+                const taxPct = parseFloat(tr.querySelector('.inv-tax').value) || 0;
+                const rowSub = qty * price;
+                const rowTax = rowSub * (taxPct / 100);
+                subtotal += rowSub;
+                taxTotal += rowTax;
+                tr.querySelector('.inv-row-total').textContent = formatCurrency(rowSub + rowTax);
+            });
+            document.getElementById('invSubtotalDisplay').textContent = formatCurrency(subtotal);
+            document.getElementById('invTaxDisplay').textContent = formatCurrency(taxTotal);
+            document.getElementById('invTotalDisplay').textContent = formatCurrency(subtotal + taxTotal);
+            return { subtotal, taxTotal, total: subtotal + taxTotal };
+        }
+
+        function saveInvoice(e) {
+            e.preventDefault();
+            const items = [];
+            document.querySelectorAll('#invoiceLineItemsBody tr').forEach(tr => {
+                items.push({
+                    desc: tr.querySelector('.inv-desc').value,
+                    qty: parseFloat(tr.querySelector('.inv-qty').value) || 0,
+                    price: parseFloat(tr.querySelector('.inv-price').value) || 0,
+                    tax: parseFloat(tr.querySelector('.inv-tax').value) || 0
+                });
+            });
+            if (!items.length) return showToast('Add at least one line item.', 'error');
+
+            const totals = calcInvoiceTotals();
+            const invId = 'INV-' + (1000 + appData.invoices.length + Math.floor(Math.random() * 90 + 10));
+            const status = document.getElementById('invStatus').value;
+            const customerId = document.getElementById('invCustomer').value;
+            const cust = appData.customers.find(c => c.id === customerId);
+            const date = document.getElementById('invDate').value;
+
+            appData.invoices.unshift({
+                id: invId, customerId, date,
+                dueDate: document.getElementById('invDueDate').value,
+                status, notes: document.getElementById('invNotes').value,
+                items, ...totals
+            });
+
+            // Double-entry posting
+            if (status !== 'Draft') {
+                const debitAcc = status === 'Paid' ? '1010' : '1200';
+                const lines = [
+                    { accountCode: debitAcc, debit: totals.total, credit: 0 },
+                    { accountCode: '4000', debit: 0, credit: totals.subtotal }
+                ];
+                if (totals.taxTotal > 0) lines.push({ accountCode: '2100', debit: 0, credit: totals.taxTotal });
+                appData.journalEntries.push({
+                    id: 'JE-' + Date.now().toString().slice(-5),
+                    date, memo: `Invoice ${invId} (${cust ? cust.name : 'Customer'})`,
+                    source: status === 'Paid' ? 'Payment' : 'Invoice', lines
+                });
+            }
+
+            saveData();
+            closeModal('invoiceModal');
+            showToast(`Invoice ${invId} saved successfully.`);
+            switchView(currentView);
+        }
+
+        function markInvoicePaid(invId) {
+            const inv = appData.invoices.find(i => i.id === invId);
+            if (!inv || inv.status === 'Paid') return;
+            const wasDraft = inv.status === 'Draft';
+            inv.status = 'Paid';
+            const today = new Date().toISOString().split('T')[0];
+
+            if (wasDraft) {
+                const lines = [
+                    { accountCode: '1010', debit: inv.total, credit: 0 },
+                    { accountCode: '4000', debit: 0, credit: inv.subtotal }
+                ];
+                if (inv.taxTotal > 0) lines.push({ accountCode: '2100', debit: 0, credit: inv.taxTotal });
+                appData.journalEntries.push({
+                    id: 'JE-' + Date.now().toString().slice(-5),
+                    date: today, memo: `Invoice ${inv.id} Paid`, source: 'Payment', lines
+                });
+            } else {
+                appData.journalEntries.push({
+                    id: 'JE-' + Date.now().toString().slice(-5),
+                    date: today, memo: `Payment Received for ${inv.id}`, source: 'Payment',
+                    lines: [
+                        { accountCode: '1010', debit: inv.total, credit: 0 },
+                        { accountCode: '1200', debit: 0, credit: inv.total }
+                    ]
+                });
+            }
+            saveData();
+            showToast(`Invoice ${invId} marked as Paid & posted to ledger.`);
+            switchView(currentView);
+        }
+
+        function deleteInvoice(invId) {
+            appData.invoices = appData.invoices.filter(i => i.id !== invId);
+            saveData();
+            showToast(`Invoice ${invId} removed.`);
+            filterInvoicesTable();
+        }
+
+        function previewInvoice(invId) {
+            const inv = appData.invoices.find(i => i.id === invId);
+            if (!inv) return;
+            const cust = appData.customers.find(c => c.id === inv.customerId);
+            document.getElementById('printArea').innerHTML = `
+                <div class="flex justify-between items-start border-b border-slate-200 pb-6 mb-6">
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-900">${appData.settings.companyName}</h1>
+                        <p class="text-sm text-slate-500 mt-1">${appData.settings.address}</p>
+                        <p class="text-xs text-slate-400 mt-0.5">Tax ID: ${appData.settings.taxId}</p>
+                    </div>
+                    <div class="text-right">
+                        <h2 class="text-xl font-bold text-brand-600 uppercase tracking-wide">INVOICE</h2>
+                        <p class="text-sm font-semibold text-slate-800 mt-1">${inv.id}</p>
+                        <p class="text-xs text-slate-500">Issue Date: ${inv.date}</p>
+                        <p class="text-xs text-slate-500">Due Date: ${inv.dueDate}</p>
+                        <span class="inline-block mt-2 px-2.5 py-0.5 text-xs font-bold rounded-full border ${inv.status === 'Paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}">${inv.status.toUpperCase()}</span>
+                    </div>
+                </div>
+                <div class="mb-6">
+                    <p class="text-xs font-semibold text-slate-400 uppercase mb-1">Bill To:</p>
+                    <p class="font-bold text-slate-900">${cust ? cust.name : 'Customer'}</p>
+                    <p class="text-sm text-slate-600">${cust?.address || ''}</p>
+                    <p class="text-sm text-slate-600">${cust?.email || ''}</p>
+                </div>
+                <table class="w-full text-sm border-collapse mb-6">
+                    <thead>
+                        <tr class="border-b-2 border-slate-800 text-left text-xs uppercase text-slate-500">
+                            <th class="py-2">Description</th>
+                            <th class="py-2 text-right">Qty</th>
+                            <th class="py-2 text-right">Unit Price</th>
+                            <th class="py-2 text-right">Tax %</th>
+                            <th class="py-2 text-right">Line Total</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                        ${inv.items.map(it => {
+                            const lineTot = it.qty * it.price * (1 + it.tax / 100);
+                            return `<tr>
+                                <td class="py-3 font-medium">${it.desc}</td>
+                                <td class="py-3 text-right">${it.qty}</td>
+                                <td class="py-3 text-right">${formatCurrency(it.price)}</td>
+                                <td class="py-3 text-right">${it.tax}%</td>
+                                <td class="py-3 text-right font-semibold">${formatCurrency(lineTot)}</td>
+                            </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+                <div class="flex justify-end">
+                    <div class="w-64 space-y-2 text-sm">
+                        <div class="flex justify-between text-slate-600"><span>Subtotal:</span><span>${formatCurrency(inv.subtotal)}</span></div>
+                        <div class="flex justify-between text-slate-600"><span>Tax:</span><span>${formatCurrency(inv.taxTotal)}</span></div>
+                        <div class="flex justify-between font-bold text-lg text-slate-900 border-t-2 border-slate-800 pt-2"><span>Total:</span><span>${formatCurrency(inv.total)}</span></div>
+                    </div>
+                </div>
+                ${inv.notes ? `<div class="mt-8 pt-4 border-t border-slate-200 text-xs text-slate-500"><strong>Notes:</strong> ${inv.notes}</div>` : ''}
+            `;
+            openModal('printPreviewModal');
+        }
+
+        // ==================== 3. BILLS & EXPENSES ====================
+        function renderExpensesView(container) {
+            container.innerHTML = `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                    <div class="flex flex-wrap gap-2">
+                        <select id="expStatusFilter" onchange="filterExpensesTable()" class="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white outline-none">
+                            <option value="All">All Statuses</option>
+                            <option value="Paid">Paid</option>
+                            <option value="Unpaid">Unpaid</option>
+                        </select>
+                        <select id="expCatFilter" onchange="filterExpensesTable()" class="px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white outline-none">
+                            <option value="All">All Categories</option>
+                            ${appData.accounts.filter(a => a.type === 'Expense').map(a => `<option value="${a.code}">${a.name}</option>`).join('')}
+                        </select>
+                    </div>
+                    <button onclick="openModal('expenseModal')" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold bg-brand-600 text-white rounded-xl hover:bg-brand-700 shadow-sm">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Add Bill / Expense
+                    </button>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                                <tr>
+                                    <th class="px-5 py-3">Date</th>
+                                    <th class="px-5 py-3">Vendor</th>
+                                    <th class="px-5 py-3">Category</th>
+                                    <th class="px-5 py-3">Memo</th>
+                                    <th class="px-5 py-3">Status</th>
+                                    <th class="px-5 py-3 text-right">Amount</th>
+                                    <th class="px-5 py-3 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="expensesTableBody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            filterExpensesTable();
+        }
+
+        function filterExpensesTable() {
+            const st = document.getElementById('expStatusFilter')?.value || 'All';
+            const cat = document.getElementById('expCatFilter')?.value || 'All';
+            const tbody = document.getElementById('expensesTableBody');
+            if (!tbody) return;
+
+            const filtered = appData.expenses.filter(ex => (st === 'All' || ex.status === st) && (cat === 'All' || ex.categoryCode === cat));
+            if (!filtered.length) {
+                tbody.innerHTML = `<tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">No expenses found.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(ex => {
+                const vendor = appData.vendors.find(v => v.id === ex.vendorId);
+                const acc = appData.accounts.find(a => a.code === ex.categoryCode);
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-5 py-3 text-slate-500 whitespace-nowrap">${ex.date}</td>
+                        <td class="px-5 py-3 font-medium text-slate-800">${vendor ? vendor.name : 'Vendor'}</td>
+                        <td class="px-5 py-3 text-slate-600">${acc ? acc.name : ex.categoryCode}</td>
+                        <td class="px-5 py-3 text-slate-500">${ex.memo}</td>
+                        <td class="px-5 py-3"><span class="px-2.5 py-0.5 text-xs font-semibold rounded-full ${ex.status === 'Paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${ex.status}</span></td>
+                        <td class="px-5 py-3 text-right font-bold text-slate-900">${formatCurrency(ex.amount)}</td>
+                        <td class="px-5 py-3 text-right">
+                            ${ex.status === 'Unpaid' ? `<button onclick="markBillPaid('${ex.id}')" class="px-2.5 py-1 text-xs font-medium bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg">Mark Paid</button>` : '<span class="text-xs text-slate-400">Settled</span>'}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function saveExpense(e) {
+            e.preventDefault();
+            const id = 'EXP-' + (2000 + appData.expenses.length + Math.floor(Math.random() * 90 + 10));
+            const amount = parseFloat(document.getElementById('expAmount').value) || 0;
+            const date = document.getElementById('expDate').value;
+            const status = document.getElementById('expStatus').value;
+            const categoryCode = document.getElementById('expCategory').value;
+            const memo = document.getElementById('expMemo').value || 'Operating Expense';
+
+            appData.expenses.unshift({
+                id, vendorId: document.getElementById('expVendor').value,
+                categoryCode, amount, date,
+                method: document.getElementById('expMethod').value,
+                status, memo
+            });
+
+            // Double-entry: Dr Expense, Cr Cash (if Paid) or AP (if Unpaid)
+            appData.journalEntries.push({
+                id: 'JE-' + Date.now().toString().slice(-5),
+                date, memo: `${status === 'Paid' ? 'Expense' : 'Bill'} ${id}: ${memo}`,
+                source: status === 'Paid' ? 'Expense' : 'Bill',
+                lines: [
+                    { accountCode: categoryCode, debit: amount, credit: 0 },
+                    { accountCode: status === 'Paid' ? '1010' : '2000', debit: 0, credit: amount }
+                ]
+            });
+
+            saveData();
+            closeModal('expenseModal');
+            showToast(`${status === 'Paid' ? 'Expense' : 'Bill'} ${id} recorded.`);
+            switchView(currentView);
+        }
+
+        function markBillPaid(expId) {
+            const ex = appData.expenses.find(x => x.id === expId);
+            if (!ex || ex.status === 'Paid') return;
+            ex.status = 'Paid';
+            appData.journalEntries.push({
+                id: 'JE-' + Date.now().toString().slice(-5),
+                date: new Date().toISOString().split('T')[0],
+                memo: `Bill Payment for ${ex.id}`,
+                source: 'Payment',
+                lines: [
+                    { accountCode: '2000', debit: ex.amount, credit: 0 },
+                    { accountCode: '1010', debit: 0, credit: ex.amount }
+                ]
+            });
+            saveData();
+            showToast(`Bill ${expId} marked as Paid.`);
+            filterExpensesTable();
+        }
+
+        // ==================== 4. CHART OF ACCOUNTS & LEDGER ====================
+        function renderLedgerView(container) {
+            const types = ['Asset', 'Liability', 'Equity', 'Revenue', 'Expense'];
+            container.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <p class="text-sm text-slate-500">All balances are calculated in real time from posted double-entry journal lines.</p>
+                    <button onclick="openModal('journalModal')" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold bg-brand-600 text-white rounded-xl hover:bg-brand-700 shadow-sm">
+                        <i data-lucide="plus" class="w-4 h-4"></i> New Journal Entry
+                    </button>
+                </div>
+
+                <!-- Chart of Accounts -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-6">
+                    <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+                        <h2 class="font-bold text-slate-900 text-sm">Chart of Accounts</h2>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                                <tr>
+                                    <th class="px-5 py-2.5">Code</th>
+                                    <th class="px-5 py-2.5">Account Name</th>
+                                    <th class="px-5 py-2.5">Type</th>
+                                    <th class="px-5 py-2.5 text-right">Current Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${types.map(t => {
+                                    const accs = appData.accounts.filter(a => a.type === t);
+                                    return accs.map(a => `
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-5 py-2.5 font-mono text-xs text-slate-500">${a.code}</td>
+                                            <td class="px-5 py-2.5 font-medium text-slate-800">${a.name}</td>
+                                            <td class="px-5 py-2.5"><span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600">${a.type}</span></td>
+                                            <td class="px-5 py-2.5 text-right font-semibold text-slate-900">${formatCurrency(getAccountBalance(a.code))}</td>
+                                        </tr>
+                                    `).join('');
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- General Ledger History -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 border-b border-slate-100 bg-slate-50/70 flex flex-wrap justify-between items-center gap-2">
+                        <h2 class="font-bold text-slate-900 text-sm">General Ledger / Journal History</h2>
+                        <span class="text-xs text-slate-500">${appData.journalEntries.length} posted entries</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                                <tr>
+                                    <th class="px-5 py-3">Date</th>
+                                    <th class="px-5 py-3">Entry / Account</th>
+                                    <th class="px-5 py-3">Source</th>
+                                    <th class="px-5 py-3 text-right">Debit</th>
+                                    <th class="px-5 py-3 text-right">Credit</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${[...appData.journalEntries].sort((a, b) => b.date.localeCompare(a.date)).map(je => `
+                                    <tr class="bg-slate-50/80">
+                                        <td class="px-5 py-2 font-semibold text-slate-700">${je.date}</td>
+                                        <td class="px-5 py-2 font-semibold text-slate-900">${je.id} — ${je.memo}</td>
+                                        <td class="px-5 py-2"><span class="px-2 py-0.5 text-[10px] font-bold rounded bg-white border border-slate-200 text-slate-600">${je.source}</span></td>
+                                        <td class="px-5 py-2"></td>
+                                        <td class="px-5 py-2"></td>
+                                    </tr>
+                                    ${je.lines.map(l => {
+                                        const acc = appData.accounts.find(a => a.code === l.accountCode);
+                                        return `
+                                            <tr>
+                                                <td></td>
+                                                <td class="px-5 py-1.5 text-slate-600 pl-10">${acc ? `${acc.code} · ${acc.name}` : l.accountCode}</td>
+                                                <td></td>
+                                                <td class="px-5 py-1.5 text-right font-mono text-xs">${l.debit > 0 ? formatCurrency(l.debit) : '—'}</td>
+                                                <td class="px-5 py-1.5 text-right font-mono text-xs">${l.credit > 0 ? formatCurrency(l.credit) : '—'}</td>
+                                            </tr>
+                                        `;
+                                    }).join('')}
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function addJournalLine() {
+            const tbody = document.getElementById('journalLinesBody');
+            const tr = document.createElement('tr');
+            const options = appData.accounts.map(a => `<option value="${a.code}">${a.code} — ${a.name}</option>`).join('');
+            tr.innerHTML = `
+                <td class="px-3 py-2"><select class="je-acc w-full px-2 py-1 border border-slate-200 rounded-lg text-sm">${options}</select></td>
+                <td class="px-2 py-2"><input type="number" step="0.01" min="0" value="0" oninput="calcJournalTotals()" class="je-debit w-full px-2 py-1 border border-slate-200 rounded-lg text-sm text-right"></td>
+                <td class="px-2 py-2"><input type="number" step="0.01" min="0" value="0" oninput="calcJournalTotals()" class="je-credit w-full px-2 py-1 border border-slate-200 rounded-lg text-sm text-right"></td>
+                <td class="px-2 py-2 text-center"><button type="button" onclick="this.closest('tr').remove(); calcJournalTotals();" class="text-slate-400 hover:text-rose-600"><i data-lucide="x" class="w-4 h-4"></i></button></td>
+            `;
+            tbody.appendChild(tr);
+            lucide.createIcons();
+            calcJournalTotals();
+        }
+
+        function calcJournalTotals() {
+            let dr = 0, cr = 0;
+            document.querySelectorAll('#journalLinesBody tr').forEach(tr => {
+                dr += parseFloat(tr.querySelector('.je-debit').value) || 0;
+                cr += parseFloat(tr.querySelector('.je-credit').value) || 0;
+            });
+            document.getElementById('jeTotalDebit').textContent = formatCurrency(dr);
+            document.getElementById('jeTotalCredit').textContent = formatCurrency(cr);
+            const diff = Math.abs(dr - cr);
+            const warn = document.getElementById('jeBalanceWarning');
+            const btn = document.getElementById('jeSubmitBtn');
+            if (diff < 0.01 && dr > 0) {
+                warn.textContent = `Balanced! (Debits = Credits: ${formatCurrency(dr)})`;
+                warn.className = 'text-xs mt-2 font-semibold text-emerald-600';
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                warn.textContent = `Out of Balance! Difference: ${formatCurrency(diff)}`;
+                warn.className = 'text-xs mt-2 font-semibold text-rose-600';
+                btn.disabled = true;
+                btn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        function saveManualJournal(e) {
+            e.preventDefault();
+            const lines = [];
+            document.querySelectorAll('#journalLinesBody tr').forEach(tr => {
+                const d = parseFloat(tr.querySelector('.je-debit').value) || 0;
+                const c = parseFloat(tr.querySelector('.je-credit').value) || 0;
+                if (d > 0 || c > 0) {
+                    lines.push({ accountCode: tr.querySelector('.je-acc').value, debit: d, credit: c });
+                }
+            });
+            appData.journalEntries.push({
+                id: 'JE-' + Date.now().toString().slice(-5),
+                date: document.getElementById('jeDate').value,
+                memo: document.getElementById('jeMemo').value,
+                source: 'Manual',
+                lines
+            });
+            saveData();
+            closeModal('journalModal');
+            showToast('Balanced journal entry posted to General Ledger.');
+            switchView(currentView);
+        }
+
+        // ==================== 5. CUSTOMERS & VENDORS ====================
+        function renderDirectoryView(container) {
+            const list = directoryTab === 'customers' ? appData.customers : appData.vendors;
+            container.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <div class="inline-flex bg-slate-200/70 p-1 rounded-xl">
+                        <button onclick="directoryTab='customers'; switchView('directory')" class="px-4 py-1.5 text-sm font-semibold rounded-lg transition ${directoryTab === 'customers' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">Customers (${appData.customers.length})</button>
+                        <button onclick="directoryTab='vendors'; switchView('directory')" class="px-4 py-1.5 text-sm font-semibold rounded-lg transition ${directoryTab === 'vendors' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">Vendors (${appData.vendors.length})</button>
+                    </div>
+                    <button onclick="openContactModal('${directoryTab}')" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold bg-brand-600 text-white rounded-xl hover:bg-brand-700 shadow-sm">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i> Add ${directoryTab === 'customers' ? 'Customer' : 'Vendor'}
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    ${list.map(c => {
+                        let bal = 0;
+                        if (directoryTab === 'customers') {
+                            bal = appData.invoices.filter(i => i.customerId === c.id && i.status !== 'Paid' && i.status !== 'Draft').reduce((s, i) => s + i.total, 0);
+                        } else {
+                            bal = appData.expenses.filter(x => x.vendorId === c.id && x.status === 'Unpaid').reduce((s, x) => s + x.amount, 0);
+                        }
+                        return `
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-start justify-between">
+                                    <h3 class="font-bold text-slate-900">${c.name}</h3>
+                                    <button onclick="deleteContact('${directoryTab}', '${c.id}')" class="text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-2 flex items-center gap-1.5"><i data-lucide="mail" class="w-3.5 h-3.5"></i> ${c.email}</p>
+                                <p class="text-xs text-slate-500 mt-1 flex items-center gap-1.5"><i data-lucide="phone" class="w-3.5 h-3.5"></i> ${c.phone || '—'}</p>
+                                <p class="text-xs text-slate-500 mt-1 flex items-center gap-1.5"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i> ${c.address || '—'}</p>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-slate-100 flex justify-between items-center text-xs">
+                                <span class="text-slate-500">${directoryTab === 'customers' ? 'Open Balance (AR)' : 'Unpaid Bills (AP)'}</span>
+                                <span class="font-bold text-sm ${bal > 0 ? 'text-amber-600' : 'text-emerald-600'}">${formatCurrency(bal)}</span>
+                            </div>
+                        </div>`;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        function openContactModal(type) {
+            document.getElementById('contactForm').reset();
+            document.getElementById('contactId').value = '';
+            document.getElementById('contactType').value = type;
+            document.getElementById('contactModalTitle').textContent = `Add ${type === 'customers' ? 'Customer' : 'Vendor'}`;
+            openModal('contactModal');
+        }
+
+        function saveContact(e) {
+            e.preventDefault();
+            const type = document.getElementById('contactType').value;
+            const item = {
+                id: (type === 'customers' ? 'c' : 'v') + Date.now().toString().slice(-4),
+                name: document.getElementById('contactName').value,
+                email: document.getElementById('contactEmail').value,
+                phone: document.getElementById('contactPhone').value,
+                address: document.getElementById('contactAddress').value
+            };
+            appData[type].push(item);
+            saveData();
+            closeModal('contactModal');
+            showToast(`${item.name} added to ${type}.`);
+            switchView('directory');
+        }
+
+        function deleteContact(type, id) {
+            appData[type] = appData[type].filter(c => c.id !== id);
+            saveData();
+            showToast('Contact removed.');
+            switchView('directory');
+        }
+
+        // ==================== 6. FINANCIAL REPORTS ====================
+        function renderReportsView(container) {
+            const s = getSummaryTotals();
+            const assets = appData.accounts.filter(a => a.type === 'Asset');
+            const liabilities = appData.accounts.filter(a => a.type === 'Liability');
+            const equity = appData.accounts.filter(a => a.type === 'Equity');
+            const totalAssets = assets.reduce((sum, a) => sum + getAccountBalance(a.code), 0);
+            const totalLiab = liabilities.reduce((sum, a) => sum + getAccountBalance(a.code), 0);
+            const totalEq = equity.reduce((sum, a) => sum + getAccountBalance(a.code), 0) + s.netIncome;
+
+            let reportHTML = '';
+            if (reportTab === 'pnl') {
+                const revs = appData.accounts.filter(a => a.type === 'Revenue');
+                const exps = appData.accounts.filter(a => a.type === 'Expense');
+                reportHTML = `
+                    <h2 class="text-lg font-bold text-slate-900 mb-1">Profit & Loss (Income Statement)</h2>
+                    <p class="text-xs text-slate-500 mb-6">${appData.settings.companyName} — As of ${new Date().toISOString().split('T')[0]}</p>
+                    <div class="space-y-4 max-w-2xl">
+                        <div>
+                            <h3 class="text-xs font-bold uppercase text-slate-400 border-b border-slate-200 pb-1 mb-2">Revenue</h3>
+                            ${revs.map(a => `<div class="flex justify-between py-1 text-sm"><span>${a.name}</span><span class="font-medium">${formatCurrency(getAccountBalance(a.code))}</span></div>`).join('')}
+                            <div class="flex justify-between py-2 border-t border-slate-200 font-bold text-sm text-emerald-700"><span>Total Revenue</span><span>${formatCurrency(s.revenue)}</span></div>
+                        </div>
+                        <div>
+                            <h3 class="text-xs font-bold uppercase text-slate-400 border-b border-slate-200 pb-1 mb-2">Operating Expenses</h3>
+                            ${exps.map(a => `<div class="flex justify-between py-1 text-sm"><span>${a.name}</span><span class="font-medium">${formatCurrency(getAccountBalance(a.code))}</span></div>`).join('')}
+                            <div class="flex justify-between py-2 border-t border-slate-200 font-bold text-sm text-rose-600"><span>Total Expenses</span><span>${formatCurrency(s.expenses)}</span></div>
+                        </div>
+                        <div class="flex justify-between py-3 px-4 bg-slate-900 text-white rounded-xl font-bold text-base">
+                            <span>Net Income (Profit)</span><span>${formatCurrency(s.netIncome)}</span>
+                        </div>
+                    </div>
+                `;
+            } else if (reportTab === 'bs') {
+                reportHTML = `
+                    <h2 class="text-lg font-bold text-slate-900 mb-1">Balance Sheet</h2>
+                    <p class="text-xs text-slate-500 mb-6">Assets = Liabilities + Equity</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div>
+                            <h3 class="text-xs font-bold uppercase text-slate-400 border-b border-slate-200 pb-1 mb-2">Assets</h3>
+                            ${assets.map(a => `<div class="flex justify-between py-1 text-sm"><span>${a.name}</span><span>${formatCurrency(getAccountBalance(a.code))}</span></div>`).join('')}
+                            <div class="flex justify-between py-2 mt-2 border-t-2 border-slate-800 font-bold text-sm"><span>Total Assets</span><span>${formatCurrency(totalAssets)}</span></div>
+                        </div>
+                        <div class="space-y-4">
+                            <div>
+                                <h3 class="text-xs font-bold uppercase text-slate-400 border-b border-slate-200 pb-1 mb-2">Liabilities</h3>
+                                ${liabilities.map(a => `<div class="flex justify-between py-1 text-sm"><span>${a.name}</span><span>${formatCurrency(getAccountBalance(a.code))}</span></div>`).join('')}
+                                <div class="flex justify-between py-1 font-semibold text-sm border-t border-slate-200"><span>Total Liabilities</span><span>${formatCurrency(totalLiab)}</span></div>
+                            </div>
+                            <div>
+                                <h3 class="text-xs font-bold uppercase text-slate-400 border-b border-slate-200 pb-1 mb-2">Equity</h3>
+                                ${equity.map(a => `<div class="flex justify-between py-1 text-sm"><span>${a.name}</span><span>${formatCurrency(getAccountBalance(a.code))}</span></div>`).join('')}
+                                <div class="flex justify-between py-1 text-sm"><span>Retained Earnings (Net Income)</span><span>${formatCurrency(s.netIncome)}</span></div>
+                                <div class="flex justify-between py-2 mt-2 border-t-2 border-slate-800 font-bold text-sm"><span>Total Liabilities & Equity</span><span>${formatCurrency(totalLiab + totalEq)}</span></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                let sumDr = 0, sumCr = 0;
+                const rows = appData.accounts.map(a => {
+                    const b = getAccountBalance(a.code);
+                    const isDr = a.type === 'Asset' || a.type === 'Expense';
+                    const dr = isDr && b >= 0 ? b : (!isDr && b < 0 ? Math.abs(b) : 0);
+                    const cr = !isDr && b >= 0 ? b : (isDr && b < 0 ? Math.abs(b) : 0);
+                    sumDr += dr; sumCr += cr;
+                    return `<tr class="hover:bg-slate-50"><td class="py-2 font-mono text-xs text-slate-500">${a.code}</td><td class="py-2 font-medium">${a.name}</td><td class="py-2 text-right font-mono">${dr ? formatCurrency(dr) : '—'}</td><td class="py-2 text-right font-mono">${cr ? formatCurrency(cr) : '—'}</td></tr>`;
+                }).join('');
+                reportHTML = `
+                    <h2 class="text-lg font-bold text-slate-900 mb-1">Trial Balance</h2>
+                    <p class="text-xs text-slate-500 mb-4">Verifies total debits equal total credits.</p>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="border-b-2 border-slate-800 text-xs uppercase text-slate-500">
+                                <tr><th class="py-2">Code</th><th class="py-2">Account</th><th class="py-2 text-right">Debit</th><th class="py-2 text-right">Credit</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">${rows}</tbody>
+                            <tfoot class="border-t-2 border-slate-800 font-bold">
+                                <tr><td colspan="2" class="py-2.5 text-right">Totals:</td><td class="py-2.5 text-right font-mono">${formatCurrency(sumDr)}</td><td class="py-2.5 text-right font-mono">${formatCurrency(sumCr)}</td></tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-5 no-print">
+                    <div class="inline-flex bg-slate-200/70 p-1 rounded-xl">
+                        <button onclick="reportTab='pnl'; switchView('reports')" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg ${reportTab === 'pnl' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">Profit & Loss</button>
+                        <button onclick="reportTab='bs'; switchView('reports')" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg ${reportTab === 'bs' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">Balance Sheet</button>
+                        <button onclick="reportTab='tb'; switchView('reports')" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg ${reportTab === 'tb' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}">Trial Balance</button>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="exportTrialBalanceCSV()" class="px-3.5 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-xl hover:bg-slate-50 flex items-center gap-1.5"><i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i> Export CSV</button>
+                        <button onclick="window.print()" class="px-3.5 py-2 text-xs font-semibold bg-slate-900 text-white rounded-xl hover:bg-slate-800 flex items-center gap-1.5"><i data-lucide="printer" class="w-4 h-4"></i> Print</button>
+                    </div>
+                </div>
+                <div id="printArea" class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 shadow-sm">
+                    ${reportHTML}
+                </div>
+            `;
+        }
+
+        function exportTrialBalanceCSV() {
+            let csv = 'Code,Account Name,Type,Balance\n';
+            appData.accounts.forEach(a => {
+                csv += `${a.code},"${a.name}",${a.type},${getAccountBalance(a.code).toFixed(2)}\n`;
+            });
+            downloadFile(csv, 'ledgerflow_report.csv', 'text/csv');
+            showToast('CSV report exported.');
+        }
+
+        // ==================== 7. SETTINGS ====================
+        function renderSettingsView(container) {
+            const gh = getGitHubConfig();
+            container.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <form onsubmit="saveSettings(event)" class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                        <h2 class="font-bold text-slate-900 text-base border-b border-slate-100 pb-3">Company Profile & Defaults</h2>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Company Name</label>
+                            <input type="text" id="setCompName" value="${appData.settings.companyName}" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Business Address</label>
+                            <input type="text" id="setCompAddr" value="${appData.settings.address}" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Tax ID / BIN</label>
+                                <input type="text" id="setTaxId" value="${appData.settings.taxId}" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Default Tax Rate (%)</label>
+                                <input type="number" step="0.1" id="setDefaultTax" value="${appData.settings.defaultTax}" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Currency Symbol</label>
+                            <select id="setCurrency" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                                <option value="$" ${appData.settings.currency === '$' ? 'selected' : ''}>USD ($)</option>
+                                <option value="৳" ${appData.settings.currency === '৳' ? 'selected' : ''}>BDT (৳)</option>
+                                <option value="€" ${appData.settings.currency === '€' ? 'selected' : ''}>EUR (€)</option>
+                                <option value="£" ${appData.settings.currency === '£' ? 'selected' : ''}>GBP (£)</option>
+                                <option value="₹" ${appData.settings.currency === '₹' ? 'selected' : ''}>INR (₹)</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="px-5 py-2.5 text-sm font-semibold bg-[#2ca01c] text-white rounded-xl hover:bg-[#218015]">Save Settings</button>
+                    </form>
+
+                    <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-5">
+                        <h2 class="font-bold text-slate-900 text-base border-b border-slate-100 pb-3">Data Backup & Reset</h2>
+                        <div class="space-y-3">
+                            <p class="text-xs text-slate-500">All accounting data is stored locally in your browser. Export regular JSON backups for safekeeping.</p>
+                            <button onclick="exportAllDataJSON()" class="w-full py-2.5 px-4 text-sm font-semibold bg-slate-900 text-white rounded-xl hover:bg-slate-800 flex items-center justify-center gap-2">
+                                <i data-lucide="download" class="w-4 h-4"></i> Export Full Backup (JSON)
+                            </button>
+                            <label class="w-full py-2.5 px-4 text-sm font-semibold bg-white border border-slate-300 text-slate-700 rounded-xl hover:bg-slate-50 flex items-center justify-center gap-2 cursor-pointer">
+                                <i data-lucide="upload" class="w-4 h-4"></i> Restore from JSON Backup
+                                <input type="file" accept=".json" onchange="importDataJSON(event)" class="hidden">
+                            </label>
+                        </div>
+                        <div class="pt-4 border-t border-slate-100">
+                            <h3 class="text-xs font-bold text-rose-600 uppercase mb-2">Danger Zone</h3>
+                            <button onclick="resetDemoData()" class="w-full py-2.5 px-4 text-sm font-semibold bg-rose-50 text-rose-700 border border-rose-200 rounded-xl hover:bg-rose-100 flex items-center justify-center gap-2">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset to Demo Data
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- GitHub Cloud Sync & Backup -->
+                    <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                            <div>
+                                <h2 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                                    <i data-lucide="github" class="w-5 h-5 text-slate-800"></i> GitHub Cloud Sync & Data Storage
+                                </h2>
+                                <p class="text-xs text-slate-500 mt-0.5">Store all invoices, expenses, Excel/Word imports, and ledger entries in a private GitHub repository (<code class="bg-slate-100 px-1 rounded">ledgerflow-data.json</code>).</p>
+                            </div>
+                            <span id="ghSettingsBadge" class="px-2.5 py-1 text-xs font-semibold rounded-full ${gh.token && gh.repo ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500'}">
+                                ${gh.token && gh.repo ? 'Connected' : 'Not Connected'}
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">GitHub Username / Owner</label>
+                                <input type="text" id="ghOwner" value="${gh.owner}" placeholder="e.g., your-username" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Repository Name</label>
+                                <input type="text" id="ghRepo" value="${gh.repo}" placeholder="e.g., ledgerflow-books-data" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Branch</label>
+                                <input type="text" id="ghBranch" value="${gh.branch || 'main'}" placeholder="main" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Personal Access Token (repo scope)</label>
+                                <input type="password" id="ghToken" value="${gh.token}" placeholder="ghp_xxxxxxxxxxxx" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                                <input type="checkbox" id="ghAutoSync" ${gh.autoSync ? 'checked' : ''} class="rounded text-[#2ca01c]">
+                                Auto-sync to GitHub 3 seconds after every change or Excel/Word import
+                            </label>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="saveGitHubConfig()" class="px-4 py-2 text-xs font-semibold bg-slate-900 text-white rounded-xl hover:bg-slate-800">Save GitHub Settings</button>
+                                <button type="button" onclick="syncToGitHub(true)" class="px-4 py-2 text-xs font-semibold bg-[#2ca01c] text-white rounded-xl hover:bg-[#218015] inline-flex items-center gap-1.5">
+                                    <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i> Push Data to GitHub
+                                </button>
+                                <button type="button" onclick="pullFromGitHub()" class="px-4 py-2 text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 rounded-xl hover:bg-sky-100 inline-flex items-center gap-1.5">
+                                    <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i> Pull Data from GitHub
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Electron Desktop App & GitHub Pages Builder -->
+                    <div class="lg:col-span-2 bg-slate-900 text-white rounded-2xl p-6 shadow-md space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 class="font-bold text-base flex items-center gap-2">
+                                    <i data-lucide="monitor-down" class="w-5 h-5 text-emerald-400"></i> Electron Desktop App (.exe / .dmg / .AppImage)
+                                </h2>
+                                <p class="text-xs text-slate-400 mt-0.5">Download the ready-to-build Electron project files. Place them in the same folder as <code class="text-emerald-300">index.html</code> and run <code class="text-emerald-300">npm install && npm start</code>.</p>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button onclick="downloadElectronMain()" class="px-3.5 py-2 text-xs font-semibold bg-white/10 hover:bg-white/20 rounded-xl border border-white/15">Download main.js</button>
+                                <button onclick="downloadElectronPackage()" class="px-3.5 py-2 text-xs font-semibold bg-white/10 hover:bg-white/20 rounded-xl border border-white/15">Download package.json</button>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-400">Tip: When running inside Electron, your data is saved automatically to your local disk (via Electron's persistent userData folder) <strong>and</strong> can still sync to GitHub Cloud Backup whenever you have internet access.</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function saveSettings(e) {
+            e.preventDefault();
+            appData.settings.companyName = document.getElementById('setCompName').value;
+            appData.settings.address = document.getElementById('setCompAddr').value;
+            appData.settings.taxId = document.getElementById('setTaxId').value;
+            appData.settings.defaultTax = parseFloat(document.getElementById('setDefaultTax').value) || 0;
+            appData.settings.currency = document.getElementById('setCurrency').value;
+            saveData();
+            showToast('Company settings updated.');
+        }
+
+        function downloadFile(content, fileName, mime) {
+            const blob = new Blob([content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = fileName; a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function exportAllDataJSON() {
+            downloadFile(JSON.stringify(appData, null, 2), 'ledgerflow_backup.json', 'application/json');
+            showToast('Full JSON backup downloaded.');
+        }
+
+        function importDataJSON(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    if (parsed.accounts && parsed.journalEntries) {
+                        appData = parsed;
+                        saveData();
+                        showToast('Backup restored successfully!');
+                        switchView('dashboard');
+                    } else {
+                        showToast('Invalid LedgerFlow backup file.', 'error');
+                    }
+                } catch { showToast('Failed to parse JSON file.', 'error'); }
+            };
+            reader.readAsText(file);
+        }
+
+        function resetDemoData() {
+            appData = getInitialData();
+            saveData();
+            showToast('Application reset to default demo data.');
+            switchView('dashboard');
+        }
+
+        // ==================== GITHUB CLOUD SYNC & ELECTRON HELPERS ====================
+        const GH_CONFIG_KEY = 'ledgerflow_github_config_v1';
+        let ghAutoSyncTimer = null;
+
+        function getGitHubConfig() {
+            try {
+                return JSON.parse(localStorage.getItem(GH_CONFIG_KEY)) || { owner: '', repo: '', branch: 'main', token: '', autoSync: false };
+            } catch {
+                return { owner: '', repo: '', branch: 'main', token: '', autoSync: false };
+            }
+        }
+
+        function saveGitHubConfig() {
+            const cfg = {
+                owner: document.getElementById('ghOwner').value.trim(),
+                repo: document.getElementById('ghRepo').value.trim(),
+                branch: document.getElementById('ghBranch').value.trim() || 'main',
+                token: document.getElementById('ghToken').value.trim(),
+                autoSync: document.getElementById('ghAutoSync').checked
+            };
+            localStorage.setItem(GH_CONFIG_KEY, JSON.stringify(cfg));
+            updateGitHubBadge();
+            showToast('GitHub sync settings saved.');
+        }
+
+        function updateGitHubBadge(stateText) {
+            const cfg = getGitHubConfig();
+            const label = document.getElementById('ghSyncLabel');
+            const btn = document.getElementById('ghSyncStatusBtn');
+            if (!label || !btn) return;
+            if (stateText) {
+                label.textContent = stateText;
+                return;
+            }
+            if (cfg.owner && cfg.repo && cfg.token) {
+                label.textContent = 'GitHub Synced';
+                btn.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition';
+            } else {
+                label.textContent = 'Local Only';
+                btn.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-200 transition';
+            }
+        }
+
+        function scheduleGitHubAutoSync() {
+            const cfg = getGitHubConfig();
+            if (!cfg.autoSync || !cfg.owner || !cfg.repo || !cfg.token) return;
+            clearTimeout(ghAutoSyncTimer);
+            updateGitHubBadge('Syncing...');
+            ghAutoSyncTimer = setTimeout(() => syncToGitHub(false), 3000);
+        }
+
+        async function syncToGitHub(showNotify = true) {
+            const cfg = getGitHubConfig();
+            if (!cfg.owner || !cfg.repo || !cfg.token) {
+                if (showNotify) showToast('Configure GitHub Owner, Repo, and Token in Settings first.', 'error');
+                return;
+            }
+            const path = 'ledgerflow-data.json';
+            const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${path}`;
+            const headers = {
+                'Authorization': `token ${cfg.token}`,
+                'Accept': 'application/vnd.github.v3+json',
+                'Content-Type': 'application/json'
+            };
+            try {
+                updateGitHubBadge('Pushing...');
+                let sha = undefined;
+                const getRes = await fetch(`${url}?ref=${encodeURIComponent(cfg.branch)}`, { headers });
+                if (getRes.ok) {
+                    const existing = await getRes.json();
+                    sha = existing.sha;
+                }
+                const jsonStr = JSON.stringify(appData, null, 2);
+                const contentB64 = btoa(unescape(encodeURIComponent(jsonStr)));
+                const body = {
+                    message: `LedgerFlow auto-backup: ${new Date().toISOString()}`,
+                    content: contentB64,
+                    branch: cfg.branch
+                };
+                if (sha) body.sha = sha;
+                const putRes = await fetch(url, { method: 'PUT', headers, body: JSON.stringify(body) });
+                if (!putRes.ok) {
+                    const err = await putRes.json();
+                    throw new Error(err.message || 'GitHub API Error');
+                }
+                updateGitHubBadge('GitHub Synced');
+                if (showNotify) showToast('All data backed up to GitHub successfully!');
+            } catch (err) {
+                console.error(err);
+                updateGitHubBadge('Sync Error');
+                if (showNotify) showToast(`GitHub sync failed: ${err.message}`, 'error');
+            }
+        }
+
+        async function pullFromGitHub() {
+            const cfg = getGitHubConfig();
+            if (!cfg.owner || !cfg.repo || !cfg.token) {
+                return showToast('Configure GitHub Owner, Repo, and Token in Settings first.', 'error');
+            }
+            const path = 'ledgerflow-data.json';
+            const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${path}?ref=${encodeURIComponent(cfg.branch)}`;
+            try {
+                updateGitHubBadge('Pulling...');
+                const res = await fetch(url, {
+                    headers: { 'Authorization': `token ${cfg.token}`, 'Accept': 'application/vnd.github.v3+json' }
+                });
+                if (!res.ok) throw new Error('File ledgerflow-data.json not found in repo.');
+                const data = await res.json();
+                const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
+                const parsed = JSON.parse(decoded);
+                if (parsed.accounts && parsed.journalEntries) {
+                    appData = parsed;
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+                    updateCompanyHeader();
+                    updateGitHubBadge('GitHub Synced');
+                    showToast('Data restored from GitHub repository!');
+                    switchView('dashboard');
+                } else {
+                    throw new Error('Invalid LedgerFlow data format.');
+                }
+            } catch (err) {
+                console.error(err);
+                updateGitHubBadge('Sync Error');
+                showToast(`Pull failed: ${err.message}`, 'error');
+            }
+        }
+
+        function downloadElectronMain() {
+            const code = `const { app, BrowserWindow } = require('electron');
+const path = require('path');
+
+function createWindow() {
+    const win = new BrowserWindow({
+        width: 1280,
+        height: 820,
+        title: 'LedgerFlow Books',
+        webPreferences: {
+            nodeIntegration: false,
+            contextIsolation: true
+        }
+    });
+    win.loadFile(path.join(__dirname, 'index.html'));
+    win.setMenuBarVisibility(false);
+}
+
+app.whenReady().then(() => {
+    createWindow();
+    app.on('activate', () => {
+        if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+});
+
+app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+});
+`;
+            downloadFile(code, 'main.js', 'application/javascript');
+            showToast('Downloaded Electron main.js');
+        }
+
+        function downloadElectronPackage() {
+            const pkg = {
+                name: 'ledgerflow-books',
+                version: '1.0.0',
+                description: 'LedgerFlow Books — QuickBooks-style Desktop Accounting App',
+                main: 'main.js',
+                scripts: {
+                    start: 'electron .',
+                    build: 'electron-builder'
+                },
+                devDependencies: {
+                    electron: '^31.0.0',
+                    'electron-builder': '^24.13.3'
+                },
+                build: {
+                    appId: 'com.ledgerflow.books',
+                    productName: 'LedgerFlow Books',
+                    files: ['index.html', 'main.js', 'package.json']
+                }
+            };
+            downloadFile(JSON.stringify(pkg, null, 2), 'package.json', 'application/json');
+            showToast('Downloaded Electron package.json');
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.currentTarget.classList.add('border-[#2ca01c]', 'bg-emerald-50/40');
+        }
+        function handleDragLeave(e) {
+            e.currentTarget.classList.remove('border-[#2ca01c]', 'bg-emerald-50/40');
+        }
+        function handleFileDrop(e) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('border-[#2ca01c]', 'bg-emerald-50/40');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) processUploadedFile(e.dataTransfer.files[0]);
+        }
+        function handleFileSelect(e) {
+            if (e.target.files && e.target.files[0]) processUploadedFile(e.target.files[0]);
+            e.target.value = '';
+        }
+
+        function processUploadedFile(file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            importState = {
+                fileName: file.name, fileType: ext, workbook: null,
+                sheets: [], selectedSheet: '', headers: [], rows: [],
+                wordTables: [], wordText: '', targetModule: 'auto'
+            };
+
+            const reader = new FileReader();
+            if (ext === 'xlsx' || ext === 'xls' || ext === 'csv') {
+                reader.onload = (ev) => {
+                    try {
+                        const data = new Uint8Array(ev.target.result);
+                        const wb = XLSX.read(data, { type: 'array', cellDates: true });
+                        importState.workbook = wb;
+                        importState.sheets = wb.SheetNames;
+                        selectImportSheet(wb.SheetNames[0]);
+                        showToast(`Loaded "${file.name}" (${wb.SheetNames.length} sheet${wb.SheetNames.length > 1 ? 's' : ''}).`);
+                    } catch (err) {
+                        console.error(err);
+                        showToast('Failed to parse spreadsheet file.', 'error');
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            } else if (ext === 'docx') {
+                reader.onload = (ev) => {
+                    if (typeof mammoth === 'undefined') {
+                        return showToast('Mammoth.js library not loaded.', 'error');
+                    }
+                    Promise.all([
+                        mammoth.convertToHtml({ arrayBuffer: ev.target.result }),
+                        mammoth.extractRawText({ arrayBuffer: ev.target.result })
+                    ]).then(([htmlRes, textRes]) => {
+                        const doc = new DOMParser().parseFromString(htmlRes.value, 'text/html');
+                        const tables = [...doc.querySelectorAll('table')];
+                        importState.wordTables = tables.map((tbl, idx) => {
+                            const trs = [...tbl.querySelectorAll('tr')];
+                            if (!trs.length) return { name: `Table ${idx + 1}`, headers: [], rows: [] };
+                            const headers = [...trs[0].querySelectorAll('th, td')].map((c, ci) => c.innerText.trim() || `Column ${ci + 1}`);
+                            const rows = trs.slice(1).map(tr => {
+                                const obj = {};
+                                [...tr.querySelectorAll('th, td')].forEach((c, ci) => {
+                                    obj[headers[ci] || `Column ${ci + 1}`] = c.innerText.trim();
+                                });
+                                return obj;
+                            }).filter(r => Object.values(r).some(v => v !== ''));
+                            return { name: `Table ${idx + 1}`, headers, rows };
+                        }).filter(t => t.rows.length > 0);
+
+                        importState.wordText = textRes.value || '';
+                        if (importState.wordTables.length > 0) {
+                            importState.headers = importState.wordTables[0].headers;
+                            importState.rows = importState.wordTables[0].rows;
+                            importState.selectedSheet = 'Table 1';
+                            importState.targetModule = detectModuleFromHeaders(importState.headers);
+                        }
+                        renderImportWorkspace();
+                        showToast(`Parsed Word doc "${file.name}" (${importState.wordTables.length} table(s) found).`);
+                    }).catch(err => {
+                        console.error(err);
+                        showToast('Failed to parse Word (.docx) file.', 'error');
+                    });
+                };
+                reader.readAsArrayBuffer(file);
+            } else {
+                showToast('Unsupported format. Upload .xlsx, .xls, .csv, or .docx.', 'error');
+            }
+        }
+
+        function selectImportSheet(sheetName) {
+            importState.selectedSheet = sheetName;
+            if (importState.fileType === 'docx') {
+                const tbl = importState.wordTables.find(t => t.name === sheetName);
+                importState.headers = tbl ? tbl.headers : [];
+                importState.rows = tbl ? tbl.rows : [];
+            } else if (importState.workbook) {
+                const ws = importState.workbook.Sheets[sheetName];
+                const json = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false });
+                importState.rows = json;
+                importState.headers = json.length ? Object.keys(json[0]) : [];
+            }
+            importState.targetModule = detectModuleFromHeaders(importState.headers);
+            renderImportWorkspace();
+        }
+
+        function detectModuleFromHeaders(headers) {
+            const h = headers.map(x => String(x).toLowerCase()).join(' ');
+            if (h.includes('invoice') || (h.includes('customer') && h.includes('total')) || (h.includes('due') && h.includes('amount'))) return 'invoices';
+            if (h.includes('vendor') || h.includes('bill') || h.includes('expense') || h.includes('category')) return 'expenses';
+            if (h.includes('debit') || h.includes('credit')) return 'ledger';
+            if (h.includes('code') && (h.includes('type') || h.includes('account'))) return 'accounts';
+            if (h.includes('email') && h.includes('vendor')) return 'vendors';
+            if (h.includes('email') || h.includes('phone') || h.includes('address')) return 'customers';
+            return 'invoices';
+        }
+
+        const MODULE_FIELDS = {
+            invoices: [
+                { key: 'id', label: 'Invoice #' },
+                { key: 'customer', label: 'Customer Name' },
+                { key: 'date', label: 'Issue Date' },
+                { key: 'dueDate', label: 'Due Date' },
+                { key: 'amount', label: 'Amount / Subtotal' },
+                { key: 'tax', label: 'Tax %' },
+                { key: 'status', label: 'Status (Paid/Sent)' },
+                { key: 'desc', label: 'Description / Memo' }
+            ],
+            expenses: [
+                { key: 'vendor', label: 'Vendor Name' },
+                { key: 'category', label: 'Category / Account' },
+                { key: 'date', label: 'Date' },
+                { key: 'amount', label: 'Amount' },
+                { key: 'status', label: 'Status (Paid/Unpaid)' },
+                { key: 'memo', label: 'Description / Memo' }
+            ],
+            customers: [
+                { key: 'name', label: 'Customer Name' },
+                { key: 'email', label: 'Email' },
+                { key: 'phone', label: 'Phone' },
+                { key: 'address', label: 'Address' }
+            ],
+            vendors: [
+                { key: 'name', label: 'Vendor Name' },
+                { key: 'email', label: 'Email' },
+                { key: 'phone', label: 'Phone' },
+                { key: 'address', label: 'Address' }
+            ],
+            accounts: [
+                { key: 'code', label: 'Account Code' },
+                { key: 'name', label: 'Account Name' },
+                { key: 'type', label: 'Account Type' },
+                { key: 'balance', label: 'Opening Balance' }
+            ],
+            ledger: [
+                { key: 'date', label: 'Date' },
+                { key: 'memo', label: 'Description / Memo' },
+                { key: 'account', label: 'Account Name / Code' },
+                { key: 'debit', label: 'Debit' },
+                { key: 'credit', label: 'Credit' }
+            ]
+        };
+
+        function guessHeaderMatch(headers, fieldKey) {
+            const patterns = {
+                id: ['inv', 'invoice #', 'invoice no', 'number', 'ref', 'id'],
+                customer: ['customer', 'client', 'bill to', 'buyer', 'party'],
+                vendor: ['vendor', 'supplier', 'payee', 'merchant'],
+                name: ['name', 'company', 'customer', 'vendor', 'account name', 'title'],
+                email: ['email', 'e-mail', 'mail'],
+                phone: ['phone', 'tel', 'mobile', 'contact'],
+                address: ['address', 'location', 'city'],
+                date: ['issue date', 'date', 'txn date'],
+                dueDate: ['due date', 'due', 'maturity'],
+                amount: ['total', 'amount', 'subtotal', 'price', 'value', 'sum'],
+                tax: ['tax', 'vat', 'gst'],
+                status: ['status', 'state', 'paid'],
+                desc: ['description', 'memo', 'item', 'service', 'notes', 'details'],
+                memo: ['memo', 'description', 'note', 'reference', 'particulars', 'details'],
+                category: ['category', 'expense', 'account'],
+                code: ['code', 'acc code', 'no', 'id'],
+                type: ['type', 'class', 'group'],
+                balance: ['balance', 'opening'],
+                account: ['account', 'ledger', 'code'],
+                debit: ['debit', 'dr'],
+                credit: ['credit', 'cr']
+            };
+            const pats = patterns[fieldKey] || [fieldKey];
+            for (const h of headers) {
+                const hl = h.toLowerCase();
+                if (pats.some(p => hl === p || hl.includes(p))) return h;
+            }
+            return '';
+        }
+
+        function renderImportWorkspace() {
+            const ws = document.getElementById('importWorkspace');
+            if (!ws) return;
+            ws.classList.remove('hidden');
+
+            const sheetOptions = importState.fileType === 'docx'
+                ? importState.wordTables.map(t => `<option value="${t.name}" ${importState.selectedSheet === t.name ? 'selected' : ''}>${t.name} (${t.rows.length} rows)</option>`).join('')
+                : importState.sheets.map(s => `<option value="${s}" ${importState.selectedSheet === s ? 'selected' : ''}>${s}</option>`).join('');
+
+            const hasTable = importState.rows.length > 0;
+            const mod = importState.targetModule === 'auto' ? detectModuleFromHeaders(importState.headers) : importState.targetModule;
+            const fields = MODULE_FIELDS[mod] || MODULE_FIELDS.invoices;
+
+            ws.innerHTML = `
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-[#2ca01c] flex items-center justify-center font-bold text-xs uppercase">${importState.fileType}</div>
+                            <div>
+                                <p class="font-bold text-slate-900 text-sm">${importState.fileName}</p>
+                                <p class="text-xs text-slate-500">${hasTable ? `${importState.rows.length} rows detected` : 'Text-only Word document detected'}</p>
+                            </div>
+                        </div>
+                        <button onclick="importState.fileName=''; renderImportView(document.getElementById('mainContent'))" class="text-xs font-medium text-slate-500 hover:text-rose-600">Clear File</button>
+                    </div>
+
+                    ${hasTable ? `
+                        <!-- Sheet / Target Controls -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">${importState.fileType === 'docx' ? 'Select Word Table' : 'Select Excel Sheet'}</label>
+                                <select onchange="selectImportSheet(this.value)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-[#2ca01c]">
+                                    ${sheetOptions}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Import Destination (Auto-Detected)</label>
+                                <select id="importTargetModule" onchange="importState.targetModule=this.value; renderImportWorkspace()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-[#2ca01c]">
+                                    <option value="invoices" ${mod === 'invoices' ? 'selected' : ''}>Sales & Invoices (Auto-posts AR/Cash)</option>
+                                    <option value="expenses" ${mod === 'expenses' ? 'selected' : ''}>Bills & Expenses (Auto-posts AP/Cash)</option>
+                                    <option value="customers" ${mod === 'customers' ? 'selected' : ''}>Customers Directory</option>
+                                    <option value="vendors" ${mod === 'vendors' ? 'selected' : ''}>Vendors Directory</option>
+                                    <option value="accounts" ${mod === 'accounts' ? 'selected' : ''}>Chart of Accounts & Opening Balances</option>
+                                    <option value="ledger" ${mod === 'ledger' ? 'selected' : ''}>General Ledger / Journal Entries</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Column Mapping -->
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <p class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">Column Mapping</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                ${fields.map(f => {
+                                    const guessed = guessHeaderMatch(importState.headers, f.key);
+                                    return `
+                                    <div>
+                                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">${f.label}</label>
+                                        <select data-map-key="${f.key}" class="import-map-select w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg outline-none">
+                                            <option value="">-- Skip --</option>
+                                            ${importState.headers.map(h => `<option value="${h}" ${h === guessed ? 'selected' : ''}>${h}</option>`).join('')}
+                                        </select>
+                                    </div>`;
+                                }).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Data Preview Table -->
+                        <div>
+                            <p class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Preview (First ${Math.min(10, importState.rows.length)} of ${importState.rows.length} rows)</p>
+                            <div class="border border-slate-200 rounded-xl overflow-x-auto">
+                                <table class="w-full text-xs text-left">
+                                    <thead class="bg-slate-100 text-slate-600">
+                                        <tr>${importState.headers.map(h => `<th class="px-3 py-2 whitespace-nowrap">${h}</th>`).join('')}</tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        ${importState.rows.slice(0, 10).map(r => `
+                                            <tr>${importState.headers.map(h => `<td class="px-3 py-2 whitespace-nowrap text-slate-700">${r[h] ?? ''}</td>`).join('')}</tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end gap-3 pt-2">
+                            <button onclick="executeTableImport('${mod}')" class="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-bold bg-[#2ca01c] text-white rounded-xl hover:bg-[#218015] shadow-md transition">
+                                <i data-lucide="check-circle" class="w-4 h-4"></i> Import ${importState.rows.length} Rows into ${mod.charAt(0).toUpperCase() + mod.slice(1)}
+                            </button>
+                        </div>
+                    ` : ''}
+
+                    ${importState.fileType === 'docx' && importState.wordText.trim() ? `
+                        <div class="border-t border-slate-200 pt-4 space-y-3">
+                            <p class="text-xs font-bold text-slate-700 uppercase tracking-wider">Extracted Word Document Text</p>
+                            <textarea id="wordExtractedText" rows="5" class="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl outline-none">${importState.wordText.trim()}</textarea>
+                            <div class="flex flex-wrap gap-2">
+                                <button onclick="extractWordTextToInvoice()" class="px-4 py-2 text-xs font-semibold bg-[#2ca01c] text-white rounded-xl hover:bg-[#218015]">Extract & Create Draft Invoice</button>
+                                <button onclick="extractWordTextToExpense()" class="px-4 py-2 text-xs font-semibold bg-slate-900 text-white rounded-xl hover:bg-slate-800">Extract & Record Expense</button>
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function parseNum(v) {
+            if (typeof v === 'number') return v;
+            const cleaned = String(v || '0').replace(/[^0-9.\-]/g, '');
+            return parseFloat(cleaned) || 0;
+        }
+        function normalizeDate(v) {
+            if (!v) return new Date().toISOString().split('T')[0];
+            const d = new Date(v);
+            if (!isNaN(d.getTime())) return d.toISOString().split('T')[0];
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function executeTableImport(mod) {
+            const map = {};
+            document.querySelectorAll('.import-map-select').forEach(sel => {
+                if (sel.value) map[sel.dataset.mapKey] = sel.value;
+            });
+
+            const batchId = 'IMP-' + Date.now();
+            const createdIds = { invoices: [], expenses: [], customers: [], vendors: [], journalEntries: [], accounts: [] };
+            let count = 0;
+
+            importState.rows.forEach((row, idx) => {
+                if (mod === 'invoices') {
+                    const custName = (row[map.customer] || 'Imported Customer').toString().trim();
+                    let cust = appData.customers.find(c => c.name.toLowerCase() === custName.toLowerCase());
+                    if (!cust) {
+                        cust = { id: 'c' + Date.now().toString().slice(-4) + idx, name: custName, email: '', phone: '', address: '' };
+                        appData.customers.push(cust);
+                        createdIds.customers.push(cust.id);
+                    }
+                    const amt = parseNum(row[map.amount]);
+                    const taxPct = map.tax ? parseNum(row[map.tax]) : 0;
+                    const sub = amt;
+                    const taxTotal = sub * (taxPct / 100);
+                    const total = sub + taxTotal;
+                    const rawStatus = (row[map.status] || 'Sent').toString().toLowerCase();
+                    const status = rawStatus.includes('paid') ? 'Paid' : rawStatus.includes('over') ? 'Overdue' : rawStatus.includes('draft') ? 'Draft' : 'Sent';
+                    const invId = (row[map.id] || `INV-IMP-${100 + idx}`).toString().trim();
+                    const date = normalizeDate(row[map.date]);
+                    const dueDate = map.dueDate ? normalizeDate(row[map.dueDate]) : date;
+                    const desc = (row[map.desc] || 'Imported Line Item').toString();
+
+                    appData.invoices.unshift({ id: invId, customerId: cust.id, date, dueDate, status, notes: `Imported from ${importState.fileName}`, items: [{ desc, qty: 1, price: sub, tax: taxPct }], subtotal: sub, taxTotal, total });
+                    createdIds.invoices.push(invId);
+
+                    if (status !== 'Draft' && total > 0) {
+                        const jeId = `JE-${batchId.slice(-4)}-${idx}`;
+                        const lines = [
+                            { accountCode: status === 'Paid' ? '1010' : '1200', debit: total, credit: 0 },
+                            { accountCode: '4000', debit: 0, credit: sub }
+                        ];
+                        if (taxTotal > 0) lines.push({ accountCode: '2100', debit: 0, credit: taxTotal });
+                        appData.journalEntries.push({ id: jeId, date, memo: `Imported Invoice ${invId} (${custName})`, source: status === 'Paid' ? 'Payment' : 'Invoice', lines });
+                        createdIds.journalEntries.push(jeId);
+                    }
+                    count++;
+                } else if (mod === 'expenses') {
+                    const vendName = (row[map.vendor] || 'Imported Vendor').toString().trim();
+                    let vend = appData.vendors.find(v => v.name.toLowerCase() === vendName.toLowerCase());
+                    if (!vend) {
+                        vend = { id: 'v' + Date.now().toString().slice(-4) + idx, name: vendName, email: '', phone: '', address: '' };
+                        appData.vendors.push(vend);
+                        createdIds.vendors.push(vend.id);
+                    }
+                    const catName = (row[map.category] || 'Travel & Supplies').toString().toLowerCase();
+                    const acc = appData.accounts.find(a => a.type === 'Expense' && (a.name.toLowerCase().includes(catName) || a.code === catName)) || appData.accounts.find(a => a.code === '5500');
+                    const amount = parseNum(row[map.amount]);
+                    const date = normalizeDate(row[map.date]);
+                    const rawStatus = (row[map.status] || 'Paid').toString().toLowerCase();
+                    const status = rawStatus.includes('unpaid') || rawStatus.includes('open') ? 'Unpaid' : 'Paid';
+                    const expId = `EXP-IMP-${100 + idx}`;
+                    const memo = (row[map.memo] || `Imported from ${importState.fileName}`).toString();
+
+                    appData.expenses.unshift({ id: expId, vendorId: vend.id, categoryCode: acc.code, amount, date, method: 'Bank Transfer', status, memo });
+                    createdIds.expenses.push(expId);
+
+                    if (amount > 0) {
+                        const jeId = `JE-${batchId.slice(-4)}-${idx}`;
+                        appData.journalEntries.push({
+                            id: jeId, date, memo: `Imported ${status === 'Paid' ? 'Expense' : 'Bill'} ${expId}: ${memo}`,
+                            source: status === 'Paid' ? 'Expense' : 'Bill',
+                            lines: [{ accountCode: acc.code, debit: amount, credit: 0 }, { accountCode: status === 'Paid' ? '1010' : '2000', debit: 0, credit: amount }]
+                        });
+                        createdIds.journalEntries.push(jeId);
+                    }
+                    count++;
+                } else if (mod === 'customers' || mod === 'vendors') {
+                    const name = (row[map.name] || '').toString().trim();
+                    if (!name) return;
+                    const id = (mod === 'customers' ? 'c' : 'v') + Date.now().toString().slice(-4) + idx;
+                    appData[mod].push({ id, name, email: (row[map.email] || '').toString(), phone: (row[map.phone] || '').toString(), address: (row[map.address] || '').toString() });
+                    createdIds[mod].push(id);
+                    count++;
+                } else if (mod === 'accounts') {
+                    const code = (row[map.code] || (6000 + idx)).toString().trim();
+                    const name = (row[map.name] || '').toString().trim();
+                    if (!name) return;
+                    const type = (row[map.type] || 'Expense').toString();
+                    if (!appData.accounts.find(a => a.code === code)) {
+                        appData.accounts.push({ code, name, type });
+                        createdIds.accounts.push(code);
+                    }
+                    const bal = parseNum(row[map.balance]);
+                    if (bal > 0) {
+                        const jeId = `JE-OP-${code}`;
+                        const isDr = type === 'Asset' || type === 'Expense';
+                        appData.journalEntries.push({
+                            id: jeId, date: new Date().toISOString().split('T')[0],
+                            memo: `Opening Balance: ${name}`, source: 'Import',
+                            lines: isDr
+                                ? [{ accountCode: code, debit: bal, credit: 0 }, { accountCode: '3000', debit: 0, credit: bal }]
+                                : [{ accountCode: '3000', debit: bal, credit: 0 }, { accountCode: code, debit: 0, credit: bal }]
+                        });
+                        createdIds.journalEntries.push(jeId);
+                    }
+                    count++;
+                } else if (mod === 'ledger') {
+                    const date = normalizeDate(row[map.date]);
+                    const memo = (row[map.memo] || 'Imported Ledger Row').toString();
+                    const accStr = (row[map.account] || '1010').toString().toLowerCase();
+                    const acc = appData.accounts.find(a => a.code === accStr || a.name.toLowerCase().includes(accStr)) || appData.accounts[0];
+                    const dr = parseNum(row[map.debit]);
+                    const cr = parseNum(row[map.credit]);
+                    const jeId = `JE-${batchId.slice(-4)}-${idx}`;
+                    const lines = dr > 0
+                        ? [{ accountCode: acc.code, debit: dr, credit: 0 }, { accountCode: '3000', debit: 0, credit: dr }]
+                        : [{ accountCode: '3000', debit: cr, credit: 0 }, { accountCode: acc.code, debit: 0, credit: cr }];
+                    appData.journalEntries.push({ id: jeId, date, memo, source: 'Import', lines });
+                    createdIds.journalEntries.push(jeId);
+                    count++;
+                }
+            });
+
+            if (!appData.importHistory) appData.importHistory = [];
+            appData.importHistory.unshift({
+                id: batchId,
+                timestamp: new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }),
+                fileName: importState.fileName,
+                module: mod,
+                rowCount: count,
+                createdIds
+            });
+
+            importState.fileName = '';
+            saveData();
+            showToast(`Successfully imported ${count} rows into ${mod}!`);
+            renderImportView(document.getElementById('mainContent'));
+        }
+
+        function undoImportBatch(batchId) {
+            const idx = (appData.importHistory || []).findIndex(h => h.id === batchId);
+            if (idx === -1) return;
+            const ids = appData.importHistory[idx].createdIds || {};
+            if (ids.invoices) appData.invoices = appData.invoices.filter(x => !ids.invoices.includes(x.id));
+            if (ids.expenses) appData.expenses = appData.expenses.filter(x => !ids.expenses.includes(x.id));
+            if (ids.customers) appData.customers = appData.customers.filter(x => !ids.customers.includes(x.id));
+            if (ids.vendors) appData.vendors = appData.vendors.filter(x => !ids.vendors.includes(x.id));
+            if (ids.journalEntries) appData.journalEntries = appData.journalEntries.filter(x => !ids.journalEntries.includes(x.id));
+            if (ids.accounts) appData.accounts = appData.accounts.filter(x => !ids.accounts.includes(x.code));
+            appData.importHistory.splice(idx, 1);
+            saveData();
+            showToast('Import batch undone and removed.');
+            renderImportView(document.getElementById('mainContent'));
+        }
+
+        function extractWordTextToInvoice() {
+            const text = document.getElementById('wordExtractedText')?.value || '';
+            const amtMatch = text.match(/(?:[$৳€£₹]|BDT|USD)?\s*([\d,]+\.\d{2}|[\d,]{3,})/i);
+            const amount = amtMatch ? parseNum(amtMatch[1]) : 1000;
+            const invId = 'INV-DOC-' + Date.now().toString().slice(-4);
+            const cust = appData.customers[0];
+            appData.invoices.unshift({
+                id: invId, customerId: cust ? cust.id : 'c1',
+                date: new Date().toISOString().split('T')[0],
+                dueDate: new Date().toISOString().split('T')[0],
+                status: 'Draft', notes: text.slice(0, 200),
+                items: [{ desc: `Extracted from ${importState.fileName}`, qty: 1, price: amount, tax: 0 }],
+                subtotal: amount, taxTotal: 0, total: amount
+            });
+            saveData();
+            showToast(`Draft Invoice ${invId} (${formatCurrency(amount)}) created from Word text!`);
+            switchView('invoices');
+        }
+
+        function extractWordTextToExpense() {
+            const text = document.getElementById('wordExtractedText')?.value || '';
+            const amtMatch = text.match(/(?:[$৳€£₹]|BDT|USD)?\s*([\d,]+\.\d{2}|[\d,]{3,})/i);
+            const amount = amtMatch ? parseNum(amtMatch[1]) : 500;
+            const expId = 'EXP-DOC-' + Date.now().toString().slice(-4);
+            const vend = appData.vendors[0];
+            const date = new Date().toISOString().split('T')[0];
+            appData.expenses.unshift({
+                id: expId, vendorId: vend ? vend.id : 'v1', categoryCode: '5500',
+                amount, date, method: 'Bank Transfer', status: 'Paid',
+                memo: text.slice(0, 120)
+            });
+            appData.journalEntries.push({
+                id: 'JE-' + Date.now().toString().slice(-5), date,
+                memo: `Word Expense ${expId}: ${text.slice(0, 60)}`, source: 'Expense',
+                lines: [{ accountCode: '5500', debit: amount, credit: 0 }, { accountCode: '1010', debit: 0, credit: amount }]
+            });
+            saveData();
+            showToast(`Expense ${expId} (${formatCurrency(amount)}) recorded from Word text!`);
+            switchView('expenses');
+        }
+
+        function downloadSampleExcel() {
+            if (typeof XLSX === 'undefined') return showToast('SheetJS not loaded.', 'error');
+            const wb = XLSX.utils.book_new();
+            const invData = [
+                { 'Invoice #': 'INV-5001', 'Customer': 'Acme Logistics Ltd', 'Date': '2026-12-01', 'Due Date': '2026-12-31', 'Amount': 2500, 'Tax %': 5, 'Status': 'Sent', 'Description': 'December Retainer' },
+                { 'Invoice #': 'INV-5002', 'Customer': 'Nova Tech Solutions', 'Date': '2026-12-10', 'Due Date': '2027-01-10', 'Amount': 1800, 'Tax %': 5, 'Status': 'Paid', 'Description': 'Cloud Migration' }
+            ];
+            const expData = [
+                { 'Vendor': 'CloudScale Hosting', 'Category': 'Software & Subscriptions', 'Date': '2026-12-15', 'Amount': 350, 'Status': 'Paid', 'Memo': 'Monthly Servers' }
+            ];
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(invData), 'Invoices');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expData), 'Expenses');
+            XLSX.writeFile(wb, 'LedgerFlow_Sample_Template.xlsx');
+            showToast('Sample Excel template downloaded.');
+        }
+
+        function downloadSampleCSV() {
+            const csv = 'Invoice #,Customer,Date,Due Date,Amount,Tax %,Status,Description\nINV-6001,Apex Retail Group,2026-12-20,2027-01-20,4200,5,Sent,Product Supply\nINV-6002,Acme Logistics Ltd,2026-12-22,2027-01-22,1500,0,Paid,Advisory Fee\n';
+            downloadFile(csv, 'LedgerFlow_Sample_Invoices.csv', 'text/csv');
+            showToast('Sample CSV template downloaded.');
+        }
+
+        // ==================== MODALS HELPERS ====================
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const today = new Date().toISOString().split('T')[0];
+
+            if (id === 'invoiceModal') {
+                const custSel = document.getElementById('invCustomer');
+                custSel.innerHTML = appData.customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                document.getElementById('invDate').value = today;
+                const due = new Date();
+                due.setDate(due.getDate() + 30);
+                document.getElementById('invDueDate').value = due.toISOString().split('T')[0];
+                document.getElementById('invoiceLineItemsBody').innerHTML = '';
+                addInvoiceLineItem();
+            } else if (id === 'expenseModal') {
+                document.getElementById('expVendor').innerHTML = appData.vendors.map(v => `<option value="${v.id}">${v.name}</option>`).join('');
+                document.getElementById('expCategory').innerHTML = appData.accounts.filter(a => a.type === 'Expense').map(a => `<option value="${a.code}">${a.code} — ${a.name}</option>`).join('');
+                document.getElementById('expDate').value = today;
+                document.getElementById('expAmount').value = '';
+                document.getElementById('expMemo').value = '';
+            } else if (id === 'journalModal') {
+                document.getElementById('jeDate').value = today;
+                document.getElementById('jeMemo').value = '';
+                document.getElementById('journalLinesBody').innerHTML = '';
+                addJournalLine();
+                addJournalLine();
+            }
+
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        // Initialize App
+        window.onload = function() {
+            updateCompanyHeader();
+            updateGitHubBadge();
+            switchView('dashboard');
+        };
+    </script>
+</body>
+</html>
