@@ -2218,6 +2218,89 @@ app.on('window-all-closed', () => {
             showToast('Downloaded Electron package.json');
         }
 
+        // ==================== IMPORT CENTER (EXCEL & WORD) ====================
+        let importState = {
+            fileName: '', fileType: '', workbook: null,
+            sheets: [], selectedSheet: '', headers: [], rows: [],
+            wordTables: [], wordText: '', targetModule: 'auto'
+        };
+
+        function renderImportView(container) {
+            const history = appData.importHistory || [];
+            container.innerHTML = `
+                <div class="space-y-6">
+                    <!-- Header Banner -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                                <i data-lucide="upload-cloud" class="w-5 h-5 text-[#2ca01c]"></i> Excel & Word Import Center
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-1">Upload existing <strong>.xlsx, .xls, .csv</strong> spreadsheets or <strong>.docx</strong> Word documents. Auto-detects columns, maps data, and posts directly to your ledger.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="downloadSampleExcel()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-emerald-50 text-[#218015] border border-emerald-200 rounded-xl hover:bg-emerald-100 transition">
+                                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Sample Excel
+                            </button>
+                            <button onclick="downloadSampleCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 rounded-xl hover:bg-slate-200 transition">
+                                <i data-lucide="file-text" class="w-4 h-4"></i> Sample CSV
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Drag & Drop Upload Zone -->
+                    <div ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleFileDrop(event)"
+                         onclick="document.getElementById('importFileInput').click()"
+                         class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-10 text-center cursor-pointer hover:border-[#2ca01c] hover:bg-emerald-50/30 transition">
+                        <input id="importFileInput" type="file" accept=".xlsx,.xls,.csv,.docx" onchange="handleFileSelect(event)" class="hidden">
+                        <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 text-[#2ca01c] flex items-center justify-center mb-3">
+                            <i data-lucide="upload-cloud" class="w-7 h-7"></i>
+                        </div>
+                        <p class="text-sm font-bold text-slate-800">Drop your Excel (.xlsx, .xls, .csv) or Word (.docx) file here</p>
+                        <p class="text-xs text-slate-500 mt-1">or click to browse from your computer</p>
+                    </div>
+
+                    <!-- Dynamic Mapping & Preview Workspace -->
+                    <div id="importWorkspace" class="hidden"></div>
+
+                    <!-- Import History Log -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-900">Import History Log</h3>
+                            <span class="text-xs text-slate-500">${history.length} batch${history.length === 1 ? '' : 'es'}</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
+                                    <tr>
+                                        <th class="px-5 py-3">Date / Time</th>
+                                        <th class="px-5 py-3">File Name</th>
+                                        <th class="px-5 py-3">Module</th>
+                                        <th class="px-5 py-3 text-right">Rows</th>
+                                        <th class="px-5 py-3 text-right">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    ${history.length ? history.map(h => `
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-5 py-3 text-xs text-slate-500 whitespace-nowrap">${h.timestamp}</td>
+                                            <td class="px-5 py-3 font-medium text-slate-800">${h.fileName}</td>
+                                            <td class="px-5 py-3"><span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-50 text-[#218015] uppercase">${h.module}</span></td>
+                                            <td class="px-5 py-3 text-right font-semibold">${h.rowCount}</td>
+                                            <td class="px-5 py-3 text-right">
+                                                <button onclick="undoImportBatch('${h.id}')" class="px-2.5 py-1 text-xs font-semibold bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg">Undo Batch</button>
+                                            </td>
+                                        </tr>
+                                    `).join('') : `<tr><td colspan="5" class="px-5 py-8 text-center text-xs text-slate-400">No files imported yet.</td></tr>`}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+            if (importState.fileName) renderImportWorkspace();
+        }
+
         function handleDragOver(e) {
             e.preventDefault();
             e.currentTarget.classList.add('border-[#2ca01c]', 'bg-emerald-50/40');
