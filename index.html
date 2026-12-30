@@ -2503,7 +2503,7 @@ app.on('window-all-closed', () => {
                 id: ['inv', 'invoice #', 'invoice no', 'number', 'ref', 'id'],
                 customer: ['customer', 'client', 'bill to', 'buyer', 'party'],
                 vendor: ['vendor', 'supplier', 'payee', 'merchant'],
-                name: ['name', 'company', 'customer', 'vendor', 'account name', 'title'],
+                name: ['name', 'company', 'customer', 'vendor', 'account name', 'account', 'ledger', 'particulars', 'head', 'title', 'description'],
                 email: ['email', 'e-mail', 'mail'],
                 phone: ['phone', 'tel', 'mobile', 'contact'],
                 address: ['address', 'location', 'city'],
@@ -2731,14 +2731,19 @@ app.on('window-all-closed', () => {
                     count++;
                 } else if (mod === 'accounts') {
                     const code = (row[map.code] || (6000 + idx)).toString().trim();
-                    const name = (row[map.name] || '').toString().trim();
+                    let name = (map.name ? row[map.name] : '').toString().trim();
+                    if (!name) {
+                        // Fallback: pick the first non-empty text value in the row
+                        const firstVal = Object.values(row).find(v => String(v || '').trim() !== '');
+                        name = firstVal ? String(firstVal).trim() : '';
+                    }
                     if (!name) return;
-                    const type = (row[map.type] || 'Expense').toString();
+                    const type = (map.type && row[map.type] ? row[map.type] : 'Expense').toString();
                     if (!appData.accounts.find(a => a.code === code)) {
                         appData.accounts.push({ code, name, type });
                         createdIds.accounts.push(code);
                     }
-                    const bal = parseNum(row[map.balance]);
+                    const bal = map.balance ? parseNum(row[map.balance]) : 0;
                     if (bal > 0) {
                         const jeId = `JE-OP-${code}`;
                         const isDr = type === 'Asset' || type === 'Expense';
