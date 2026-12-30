@@ -2093,9 +2093,11 @@
             }
             const path = 'ledgerflow-data.json';
             const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${path}`;
+            const authPrefix = cfg.token.startsWith('github_pat_') ? 'Bearer' : 'token';
             const headers = {
-                'Authorization': `token ${cfg.token}`,
-                'Accept': 'application/vnd.github.v3+json',
+                'Authorization': `${authPrefix} ${cfg.token}`,
+                'Accept': 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2022-11-28',
                 'Content-Type': 'application/json'
             };
             try {
@@ -2105,6 +2107,8 @@
                 if (getRes.ok) {
                     const existing = await getRes.json();
                     sha = existing.sha;
+                } else if (getRes.status === 403) {
+                    throw new Error('Token lacks write access. Enable Repository permissions → Contents: Read and write on your GitHub token.');
                 }
                 const jsonStr = JSON.stringify(appData, null, 2);
                 const contentB64 = btoa(unescape(encodeURIComponent(jsonStr)));
@@ -2116,8 +2120,11 @@
                 if (sha) body.sha = sha;
                 const putRes = await fetch(url, { method: 'PUT', headers, body: JSON.stringify(body) });
                 if (!putRes.ok) {
-                    const err = await putRes.json();
-                    throw new Error(err.message || 'GitHub API Error');
+                    const err = await putRes.json().catch(() => ({}));
+                    if (putRes.status === 403) {
+                        throw new Error('403 Forbidden: Make sure your GitHub token has Contents → Read and write permission for this repo.');
+                    }
+                    throw new Error(err.message || `GitHub API Error (${putRes.status})`);
                 }
                 updateGitHubBadge('GitHub Synced');
                 if (showNotify) showToast('All data backed up to GitHub successfully!');
@@ -2135,11 +2142,19 @@
             }
             const path = 'ledgerflow-data.json';
             const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${path}?ref=${encodeURIComponent(cfg.branch)}`;
+            const authPrefix = cfg.token.startsWith('github_pat_') ? 'Bearer' : 'token';
             try {
                 updateGitHubBadge('Pulling...');
                 const res = await fetch(url, {
-                    headers: { 'Authorization': `token ${cfg.token}`, 'Accept': 'application/vnd.github.v3+json' }
+                    headers: {
+                        'Authorization': `${authPrefix} ${cfg.token}`,
+                        'Accept': 'application/vnd.github+json',
+                        'X-GitHub-Api-Version': '2022-11-28'
+                    }
                 });
+                if (res.status === 403) {
+                    throw new Error('403 Forbidden: Enable Contents → Read and write permission on your GitHub token.');
+                }
                 if (!res.ok) throw new Error('File ledgerflow-data.json not found in repo.');
                 const data = await res.json();
                 const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
@@ -2251,7 +2266,7 @@ app.on('window-all-closed', () => {
                     <div ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleFileDrop(event)"
                          onclick="document.getElementById('importFileInput').click()"
                          class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-10 text-center cursor-pointer hover:border-[#2ca01c] hover:bg-emerald-50/30 transition">
-                        <input id="importFileInput" type="file" accept=".xlsx,.xls,.csv,.docx" onchange="handleFileSelect(event)" class="hidden">
+                        <input id="importFileInput" type="file" accept=".xlsx,.xls,.csv,.docx" onclick="event.stopPropagation()" onchange="handleFileSelect(event)" class="hidden">
                         <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 text-[#2ca01c] flex items-center justify-center mb-3">
                             <i data-lucide="upload-cloud" class="w-7 h-7"></i>
                         </div>
