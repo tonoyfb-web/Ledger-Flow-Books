@@ -1,0 +1,455 @@
+{
+  "settings": {
+    "companyName": "Chevron Lines (C&F) Ltd. ",
+    "address": "339/B (8th Floor), Tejgaon I/A, Dhaka- 1208",
+    "taxId": "BIN-984321-009",
+    "currency": "৳",
+    "defaultTax": 10,
+    "dateFormat": "dd/mm/yyyy"
+  },
+  "accounts": [
+    {
+      "code": "1010",
+      "name": "Cash & Bank",
+      "type": "Asset"
+    },
+    {
+      "code": "1200",
+      "name": "Accounts Receivable",
+      "type": "Asset"
+    },
+    {
+      "code": "1500",
+      "name": "Office Equipment",
+      "type": "Asset"
+    },
+    {
+      "code": "2000",
+      "name": "Accounts Payable",
+      "type": "Liability"
+    },
+    {
+      "code": "2100",
+      "name": "Sales Tax Payable",
+      "type": "Liability"
+    },
+    {
+      "code": "3000",
+      "name": "Owner's Equity",
+      "type": "Equity"
+    },
+    {
+      "code": "4000",
+      "name": "Sales Revenue",
+      "type": "Revenue"
+    },
+    {
+      "code": "4100",
+      "name": "Consulting Income",
+      "type": "Revenue"
+    },
+    {
+      "code": "5000",
+      "name": "Office Rent",
+      "type": "Expense"
+    },
+    {
+      "code": "5100",
+      "name": "Software & Subscriptions",
+      "type": "Expense"
+    },
+    {
+      "code": "5200",
+      "name": "Utilities & Internet",
+      "type": "Expense"
+    },
+    {
+      "code": "5300",
+      "name": "Payroll & Wages",
+      "type": "Expense"
+    },
+    {
+      "code": "5400",
+      "name": "Marketing & Advertising",
+      "type": "Expense"
+    },
+    {
+      "code": "5500",
+      "name": "Travel & Supplies",
+      "type": "Expense"
+    },
+    {
+      "code": "03_Equity Capital",
+      "name": "_",
+      "type": "Cr"
+    },
+    {
+      "code": "01_Asset",
+      "name": "0101010001_Office Building",
+      "type": "Dr"
+    },
+    {
+      "code": "02_Liability",
+      "name": "0201010001_Linkers Travels (Pvt) Ltd.",
+      "type": "Cr"
+    },
+    {
+      "code": "04_Income",
+      "name": "0401010001_Sales A/c",
+      "type": "Cr"
+    },
+    {
+      "code": "05_Expense",
+      "name": "0501010001_Purchase",
+      "type": "Dr"
+    },
+    {
+      "code": "06_Asset",
+      "name": "0601010001_1111-001336-301_Chevron Lines (C&F) Ltd._Mercantile Bank PLC_Dhaka_CDTejgaon Gulshan Link Road",
+      "type": "Dr"
+    }
+  ],
+  "importHistory": [
+    {
+      "id": "IMP-1798606224331",
+      "timestamp": "30 Dec 2026, 10:50 am",
+      "fileName": "2026_12_24_CNF Statement_Latest File.xlsx",
+      "module": "accounts",
+      "rowCount": 445,
+      "createdIds": {
+        "invoices": [],
+        "expenses": [],
+        "customers": [],
+        "vendors": [],
+        "journalEntries": [],
+        "accounts": []
+      }
+    },
+    {
+      "id": "IMP-1798606216262",
+      "timestamp": "30 Dec 2026, 10:50 am",
+      "fileName": "Chart of Accounts CHEV_NAS_FRIGHT.xlsx",
+      "module": "accounts",
+      "rowCount": 1445,
+      "createdIds": {
+        "invoices": [],
+        "expenses": [],
+        "customers": [],
+        "vendors": [],
+        "journalEntries": [],
+        "accounts": [
+          "03_Equity Capital",
+          "01_Asset",
+          "02_Liability",
+          "04_Income",
+          "05_Expense",
+          "06_Asset"
+        ]
+      }
+    },
+    {
+      "id": "IMP-1798606066281",
+      "timestamp": "30 Dec 2026, 10:47 am",
+      "fileName": "Chart of Accounts CHEV_NAS_FRIGHT.xlsx",
+      "module": "accounts",
+      "rowCount": 0,
+      "createdIds": {
+        "invoices": [],
+        "expenses": [],
+        "customers": [],
+        "vendors": [],
+        "journalEntries": [],
+        "accounts": []
+      }
+    }
+  ],
+  "bankTransactions": [
+    {
+      "id": "BT-101",
+      "date": "2026-12-28",
+      "desc": "STRIPE TRANSFER #88412",
+      "type": "in",
+      "amount": 3360,
+      "status": "For Review",
+      "suggestedCat": "4000"
+    },
+    {
+      "id": "BT-102",
+      "date": "2026-12-27",
+      "desc": "AWS CLOUD SERVICES",
+      "type": "out",
+      "amount": 285.5,
+      "status": "For Review",
+      "suggestedCat": "5100"
+    },
+    {
+      "id": "BT-103",
+      "date": "2026-12-26",
+      "desc": "DESCO ELECTRICITY BILL",
+      "type": "out",
+      "amount": 140,
+      "status": "For Review",
+      "suggestedCat": "5200"
+    },
+    {
+      "id": "BT-104",
+      "date": "2026-12-24",
+      "desc": "CLIENT WIRE - ACME LOGISTICS",
+      "type": "in",
+      "amount": 4725,
+      "status": "Categorized",
+      "suggestedCat": "4000"
+    }
+  ],
+  "products": [],
+  "customers": [],
+  "vendors": [],
+  "invoices": [],
+  "expenses": [
+    {
+      "id": "EXP-2001",
+      "vendorId": "v2",
+      "categoryCode": "5000",
+      "amount": 2200,
+      "date": "2026-12-02",
+      "method": "Bank Transfer",
+      "status": "Paid",
+      "memo": "Monthly Office Rent"
+    },
+    {
+      "id": "EXP-2002",
+      "vendorId": "v1",
+      "categoryCode": "5100",
+      "amount": 450,
+      "date": "2026-12-16",
+      "method": "Corporate Card",
+      "status": "Paid",
+      "memo": "AWS & Cloud Hosting"
+    },
+    {
+      "id": "EXP-2003",
+      "vendorId": "v3",
+      "categoryCode": "5200",
+      "amount": 320,
+      "date": "2026-12-25",
+      "method": "Bank Transfer",
+      "status": "Paid",
+      "memo": "Electricity & Fiber Internet"
+    }
+  ],
+  "journalEntries": [
+    {
+      "id": "JE-1001",
+      "date": "2026-10-01",
+      "memo": "Initial Owner Capital Deposit",
+      "source": "Manual",
+      "lines": [
+        {
+          "accountCode": "1010",
+          "debit": 50000,
+          "credit": 0
+        },
+        {
+          "accountCode": "3000",
+          "debit": 0,
+          "credit": 50000
+        }
+      ]
+    },
+    {
+      "id": "JE-1002",
+      "date": "2026-10-16",
+      "memo": "Purchase Office Equipment",
+      "source": "Manual",
+      "lines": [
+        {
+          "accountCode": "1500",
+          "debit": 8000,
+          "credit": 0
+        },
+        {
+          "accountCode": "1010",
+          "debit": 0,
+          "credit": 8000
+        }
+      ]
+    },
+    {
+      "id": "JE-1003",
+      "date": "2026-10-31",
+      "memo": "Prior Sales Revenue Collected",
+      "source": "Manual",
+      "lines": [
+        {
+          "accountCode": "1010",
+          "debit": 6200,
+          "credit": 0
+        },
+        {
+          "accountCode": "4000",
+          "debit": 0,
+          "credit": 6200
+        }
+      ]
+    },
+    {
+      "id": "JE-1004",
+      "date": "2026-11-15",
+      "memo": "Invoice INV-1001 Issued (Acme Logistics Ltd)",
+      "source": "Invoice",
+      "lines": [
+        {
+          "accountCode": "1200",
+          "debit": 4725,
+          "credit": 0
+        },
+        {
+          "accountCode": "4000",
+          "debit": 0,
+          "credit": 4500
+        },
+        {
+          "accountCode": "2100",
+          "debit": 0,
+          "credit": 225
+        }
+      ]
+    },
+    {
+      "id": "JE-1005",
+      "date": "2026-11-25",
+      "memo": "Payment Received for INV-1001",
+      "source": "Payment",
+      "lines": [
+        {
+          "accountCode": "1010",
+          "debit": 4725,
+          "credit": 0
+        },
+        {
+          "accountCode": "1200",
+          "debit": 0,
+          "credit": 4725
+        }
+      ]
+    },
+    {
+      "id": "JE-1006",
+      "date": "2026-12-10",
+      "memo": "Invoice INV-1002 Issued (Apex Retail Group)",
+      "source": "Invoice",
+      "lines": [
+        {
+          "accountCode": "1200",
+          "debit": 3360,
+          "credit": 0
+        },
+        {
+          "accountCode": "4000",
+          "debit": 0,
+          "credit": 3200
+        },
+        {
+          "accountCode": "2100",
+          "debit": 0,
+          "credit": 160
+        }
+      ]
+    },
+    {
+      "id": "JE-1007",
+      "date": "2026-11-22",
+      "memo": "Invoice INV-1003 Issued (Nova Tech Solutions)",
+      "source": "Invoice",
+      "lines": [
+        {
+          "accountCode": "1200",
+          "debit": 1890,
+          "credit": 0
+        },
+        {
+          "accountCode": "4000",
+          "debit": 0,
+          "credit": 1800
+        },
+        {
+          "accountCode": "2100",
+          "debit": 0,
+          "credit": 90
+        }
+      ]
+    },
+    {
+      "id": "JE-1008",
+      "date": "2026-12-02",
+      "memo": "Expense EXP-2001: Monthly Office Rent",
+      "source": "Expense",
+      "lines": [
+        {
+          "accountCode": "5000",
+          "debit": 2200,
+          "credit": 0
+        },
+        {
+          "accountCode": "1010",
+          "debit": 0,
+          "credit": 2200
+        }
+      ]
+    },
+    {
+      "id": "JE-1009",
+      "date": "2026-12-16",
+      "memo": "Expense EXP-2002: AWS & Cloud Hosting",
+      "source": "Expense",
+      "lines": [
+        {
+          "accountCode": "5100",
+          "debit": 450,
+          "credit": 0
+        },
+        {
+          "accountCode": "1010",
+          "debit": 0,
+          "credit": 450
+        }
+      ]
+    },
+    {
+      "id": "JE-1010",
+      "date": "2026-12-25",
+      "memo": "Bill EXP-2003: Electricity & Fiber Internet",
+      "source": "Bill",
+      "lines": [
+        {
+          "accountCode": "5200",
+          "debit": 320,
+          "credit": 0
+        },
+        {
+          "accountCode": "2000",
+          "debit": 0,
+          "credit": 320
+        }
+      ]
+    },
+    {
+      "id": "JE-65750",
+      "date": "2026-12-30",
+      "memo": "Bill Payment for EXP-2003",
+      "source": "Payment",
+      "lines": [
+        {
+          "accountCode": "2000",
+          "debit": 320,
+          "credit": 0
+        },
+        {
+          "accountCode": "1010",
+          "debit": 0,
+          "credit": 320
+        }
+      ]
+    }
+  ]
+}
