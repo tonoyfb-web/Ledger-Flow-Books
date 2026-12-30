@@ -2410,9 +2410,32 @@ app.on('window-all-closed', () => {
                 importState.rows = tbl ? tbl.rows : [];
             } else if (importState.workbook) {
                 const ws = importState.workbook.Sheets[sheetName];
-                const json = XLSX.utils.sheet_to_json(ws, { defval: '', raw: false });
-                importState.rows = json;
-                importState.headers = json.length ? Object.keys(json[0]) : [];
+                // Read as 2D array first to handle title/blank rows at the top of Excel sheets
+                const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+                let headerRowIdx = 0;
+                let maxCols = 0;
+                for (let i = 0; i < Math.min(10, aoa.length); i++) {
+                    const nonEmpty = (aoa[i] || []).filter(c => String(c).trim() !== '').length;
+                    if (nonEmpty > maxCols) {
+                        maxCols = nonEmpty;
+                        headerRowIdx = i;
+                    }
+                }
+                const rawHeaders = aoa[headerRowIdx] || [];
+                const headers = rawHeaders.map((h, idx) => {
+                    const clean = String(h).trim();
+                    return clean !== '' ? clean : `Column_${idx + 1}`;
+                });
+                const rows = [];
+                for (let r = headerRowIdx + 1; r < aoa.length; r++) {
+                    const rowArr = aoa[r] || [];
+                    if (!rowArr.some(c => String(c).trim() !== '')) continue;
+                    const obj = {};
+                    headers.forEach((h, idx) => { obj[h] = rowArr[idx] !== undefined ? String(rowArr[idx]).trim() : ''; });
+                    rows.push(obj);
+                }
+                importState.headers = headers;
+                importState.rows = rows;
             }
             importState.targetModule = detectModuleFromHeaders(importState.headers);
             renderImportWorkspace();
